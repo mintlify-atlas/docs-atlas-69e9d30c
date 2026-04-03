@@ -1,0 +1,79 @@
+---
+title: "Installation"
+description: "Add the Customer.io iOS SDK to your project using Swift Package Manager or CocoaPods."
+---
+
+The SDK is split into packages so you only install what you need. The `DataPipelines` package is required; all others are optional.
+
+| Package | Purpose |
+|:--------|:--------|
+| `DataPipelines` | Required. Identify users, track events. |
+| `MessagingPushAPN` | Push notifications via APNs. |
+| `MessagingPushFCM` | Push notifications via Firebase Cloud Messaging. |
+| `MessagingInApp` | In-app messages and notification inbox. |
+| `Location` | Location enrichment for user profiles. |
+
+**Requirements:** iOS 13+, Swift 5.3+, Xcode 13+
+
+<Tabs>
+  <Tab title="Swift Package Manager">
+    <Steps>
+      <Step title="Open your project in Xcode">
+        Navigate to **File → Add Package Dependencies**.
+      </Step>
+      <Step title="Enter the repository URL">
+        Paste the following URL into the search field:
+        ```
+        https://github.com/customerio/customerio-ios
+        ```
+      </Step>
+      <Step title="Select a version">
+        Choose **Up to Next Major Version** and enter the latest release. Click **Add Package**.
+      </Step>
+      <Step title="Select packages">
+        From the list of package products, select the ones your app needs:
+        - **DataPipelines** — always required
+        - **MessagingPushAPN** — for APNs push
+        - **MessagingPushFCM** — for FCM push
+        - **MessagingInApp** — for in-app messages
+        - **Location** — for location enrichment
+
+        Click **Add Package**.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="CocoaPods">
+    Add the pods you need to your `Podfile`:
+
+    ```ruby Podfile
+    platform :ios, '13.0'
+
+    target 'YourApp' do
+      use_frameworks!
+
+      # Required
+      pod 'CustomerIODataPipelines'
+
+      # Optional — add the ones you need
+      pod 'CustomerIOMessagingPushAPN'
+      pod 'CustomerIOMessagingPushFCM'
+      pod 'CustomerIOMessagingInApp'
+      pod 'CustomerIOLocation'
+    end
+    ```
+
+    Then run:
+
+    ```bash
+    pod install
+    ```
+
+    <Note>
+    If you use a Notification Service Extension target, add the push pod to that target as well.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Next step
+
+Once installed, [initialize the SDK](/getting-started/initialization) on app launch.

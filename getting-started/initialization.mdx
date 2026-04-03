@@ -1,0 +1,98 @@
+---
+title: "Initialization"
+description: "Configure and initialize the Customer.io SDK on app launch."
+---
+
+Call `CustomerIO.initialize(withConfig:)` once, as early as possible in your app's lifecycle — before any other SDK calls.
+
+<Warning>
+The SDK must be initialized on the main thread (e.g. from `application(_:didFinishLaunchingWithOptions:)`). Calls made before initialization are silently ignored.
+</Warning>
+
+## Basic setup
+
+The only required parameter is your CDP API key, found in your Customer.io workspace under **Settings → API Credentials**.
+
+<CodeGroup>
+```swift UIKit (AppDelegate)
+import CioDataPipelines
+import UIKit
+
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+            .build()
+        CustomerIO.initialize(withConfig: config)
+        return true
+    }
+}
+```
+
+```swift SwiftUI (App struct)
+import CioDataPipelines
+import SwiftUI
+
+@main
+struct MyApp: App {
+    init() {
+        let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+            .build()
+        CustomerIO.initialize(withConfig: config)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+```
+</CodeGroup>
+
+## Common configuration options
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+    .region(.US)                              // .US (default) or .EU
+    .logLevel(.debug)                         // .error (default), .info, .debug
+    .flushAt(20)                              // events to batch before flushing (default: 20)
+    .flushInterval(30)                        // seconds between flushes (default: 30)
+    .trackApplicationLifecycleEvents(true)    // auto-track app open/close (default: true)
+    .autoTrackDeviceAttributes(true)          // auto-track OS, model, app version (default: true)
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+See the [Configuration reference](/guides/configuration) for the full list of options.
+
+## Adding optional modules
+
+Pass modules to `addModule(_:)` before calling `build()`. Modules are initialized automatically when `CustomerIO.initialize` is called.
+
+```swift
+import CioDataPipelines
+import CioLocation
+
+let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+    .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+## After initialization
+
+Once initialized, access the shared instance via `CustomerIO.shared`:
+
+```swift
+// Identify the current user
+CustomerIO.shared.identify(userId: "user-123", traits: ["name": "Jane"])
+
+// Track an event
+CustomerIO.shared.track(name: "Signed In")
+```

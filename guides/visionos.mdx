@@ -1,0 +1,137 @@
+---
+title: "visionOS support"
+description: "How to use the Customer.io iOS SDK on Apple Vision Pro and the visionOS simulator."
+---
+
+The Customer.io iOS SDK supports visionOS. The same `CioDataPipelines`, `MessagingPushAPN`, and core tracking APIs that work on iOS are available on visionOS with a small set of limitations documented below.
+
+## Installation
+
+<Note>
+  The Customer.io iOS SDK has only been tested on visionOS using **Swift Package Manager (SPM)**. CocoaPods may work, but it is not officially supported or tested for visionOS targets.
+</Note>
+
+Add the SDK to your visionOS target the same way you would for an iOS target:
+
+<Steps>
+  <Step title="Open your project in Xcode">
+    Navigate to **File → Add Package Dependencies…** in Xcode.
+  </Step>
+  <Step title="Add the Customer.io package">
+    Enter the repository URL:
+
+    ```
+    https://github.com/customerio/customerio-ios
+    ```
+  </Step>
+  <Step title="Select products for your visionOS target">
+    Add `CioDataPipelines` and `MessagingPushAPN` to your visionOS target. Do **not** add `MessagingPushFCM` or `MessagingInApp` — these packages are not supported on visionOS.
+  </Step>
+  <Step title="Initialize the SDK">
+    Initialize the SDK in your `App` struct or `AppDelegate`, passing your CDP API key:
+
+    ```swift
+    import CioDataPipelines
+
+    @main
+    struct MyVisionApp: App {
+        init() {
+            let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+                .logLevel(.debug) // use .error in production
+                .build()
+            CustomerIO.initialize(withConfig: config)
+        }
+
+        var body: some Scene {
+            WindowGroup {
+                ContentView()
+            }
+        }
+    }
+    ```
+  </Step>
+</Steps>
+
+## Limitations
+
+<Warning>
+  **`MessagingPushFCM` is not supported on visionOS.** Firebase Cloud Messaging does not run on visionOS. You must send push notifications using Apple Push Notification service (APNs) via the `MessagingPushAPN` package.
+</Warning>
+
+<Warning>
+  **`MessagingInApp` is not supported on visionOS.** The in-app messaging package is not available for visionOS targets. Do not add `MessagingInApp` as a dependency for a visionOS target.
+</Warning>
+
+The table below summarizes package availability by platform:
+
+| Package | iOS | visionOS |
+| :-- | :--: | :--: |
+| `CioDataPipelines` (tracking) | Yes | Yes |
+| `MessagingPushAPN` | Yes | Yes |
+| `MessagingPushFCM` | Yes | **No** |
+| `MessagingInApp` | Yes | **No** |
+
+## Push notifications on visionOS
+
+Because FCM is unavailable, you must use APNs to send push notifications to visionOS devices. Add `MessagingPushAPN` to your visionOS target and register for remote notifications as you normally would on iOS:
+
+```swift
+import CioDataPipelines
+import CioMessagingPushAPN
+import UserNotifications
+
+func registerForPushNotifications() {
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        guard granted else { return }
+        DispatchQueue.main.async {
+            UIApplication.shared.registerForRemoteNotifications()
+        }
+    }
+}
+
+// In your AppDelegate or scene delegate:
+func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+) {
+    CustomerIO.shared.registerDeviceToken(deviceToken)
+}
+```
+
+## UIKit auto-tracking
+
+The `autoTrackUIKitScreenViews(enabled:)` builder option is guarded by `#if canImport(UIKit)` and has no effect on visionOS. Screen view tracking on visionOS must be done manually using `CustomerIO.shared.screen(title:properties:)`.
+
+```swift
+// Manual screen tracking on visionOS
+CustomerIO.shared.screen(title: "Home", properties: nil)
+```
+
+## Sample app
+
+A visionOS sample app is included in the SDK repository under `Apps/VisionOS`. It demonstrates SDK initialization, identification, event tracking, and push notification registration on Apple Vision Pro.
+
+**To run the sample app:**
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/customerio/customerio-ios
+    ```
+  </Step>
+  <Step title="Open the Xcode project">
+    Open `Apps/VisionOS/VisionOS.xcodeproj` in Xcode.
+  </Step>
+  <Step title="Select the VisionOS scheme">
+    Make sure the `VisionOS` scheme is selected and that the destination is set to the Apple Vision Pro simulator or a physical device with developer mode enabled.
+  </Step>
+  <Step title="Run the app">
+    Press **CMD+R** or click **Run**. Enter your CDP API key on the Initialize screen to begin exploring the SDK APIs.
+  </Step>
+</Steps>
+
+<Note>
+  To use the sample app you need a Customer.io account and an iOS source set up in Data Pipelines to obtain a CDP API key. You can [sign up for a free trial](https://fly.customer.io/signup) if you don't have an account yet.
+</Note>
+
+The sample app sets `logLevel` to `.debug` and calls `CustomerIO.shared.flush()` after most API calls so you can observe results immediately in your Customer.io Data Pipelines dashboard under **Sources → Data In**.

@@ -1,0 +1,176 @@
+---
+title: "Push notifications with APNs"
+description: "Set up push notifications in your iOS app using Apple Push Notification service and the Customer.io SDK."
+---
+
+This guide walks through integrating the `CioMessagingPushAPN` module into your iOS app. It covers initialization, AppDelegate integration, requesting push permission, and handling notification taps.
+
+## Prerequisites
+
+- Customer.io SDK initialized with `CustomerIO.initialize(withConfig:)` before calling any push setup.
+- An APNs certificate or key configured in your Customer.io workspace.
+- Push Notifications capability enabled in your Xcode project.
+
+<Steps>
+  <Step title="Install the package">
+    Add `CioMessagingPushAPN` to your project.
+
+    **Swift Package Manager** — add the Customer.io iOS SDK package and select the `CioMessagingPushAPN` target.
+
+    **CocoaPods** — add to your `Podfile`:
+
+    ```ruby
+    pod 'CustomerIOMessagingPushAPN'
+    ```
+  </Step>
+
+  <Step title="Set up the AppDelegate">
+    The SDK provides `CioAppDelegateWrapper`, which handles device token registration and push event tracking automatically. Wrap your existing `AppDelegate` class with it.
+
+    ```swift
+    import CioMessagingPushAPN
+    import UIKit
+
+    @main
+    class AppDelegateWithCioIntegration: CioAppDelegateWrapper<AppDelegate> {}
+
+    class AppDelegate: UIResponder, UIApplicationDelegate {
+        func application(
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+        ) -> Bool {
+            // Initialize Customer.io SDK first
+            CustomerIO.initialize(withConfig: SDKConfigBuilder(cdpApiKey: "your-cdp-api-key").build())
+
+            // Initialize the push module
+            MessagingPushAPN.initialize(
+                withConfig: MessagingPushConfigBuilder()
+                    .autoFetchDeviceToken(true)
+                    .autoTrackPushEvents(true)
+                    .showPushAppInForeground(true)
+                    .build()
+            )
+
+            return true
+        }
+    }
+    ```
+
+    `CioAppDelegateWrapper` intercepts the AppDelegate callbacks needed for push and forwards everything else to your `AppDelegate`.
+
+    <Note>
+    Call `CustomerIO.initialize` before `MessagingPushAPN.initialize`. The push module depends on the core SDK being initialized first.
+    </Note>
+  </Step>
+
+  <Step title="Handle device token registration manually (optional)">
+    If you set `autoFetchDeviceToken(false)` or manage the AppDelegate yourself without `CioAppDelegateWrapper`, forward the AppDelegate token callbacks to the SDK manually.
+
+    ```swift
+    import CioMessagingPushAPN
+    import UIKit
+
+    class AppDelegate: UIResponder, UIApplicationDelegate {
+        func application(
+            _ application: UIApplication,
+            didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+        ) {
+            MessagingPushAPN.shared.application(
+                application,
+                didRegisterForRemoteNotificationsWithDeviceToken: deviceToken
+            )
+        }
+
+        func application(
+            _ application: UIApplication,
+            didFailToRegisterForRemoteNotificationsWithError error: Error
+        ) {
+            MessagingPushAPN.shared.application(
+                application,
+                didFailToRegisterForRemoteNotificationsWithError: error
+            )
+        }
+    }
+    ```
+  </Step>
+
+  <Step title="Request push permission">
+    Request authorization from the user before registering for notifications. This is required by iOS regardless of which push provider you use.
+
+    ```swift
+    import UserNotifications
+
+    func requestPushPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            if granted {
+                DispatchQueue.main.async {
+                    UIApplication.shared.registerForRemoteNotifications()
+                }
+            }
+        }
+    }
+    ```
+
+    Call this from wherever makes sense in your onboarding flow. If `autoFetchDeviceToken` is enabled, the SDK calls `registerForRemoteNotifications()` automatically after initialization — but you still need to request user permission separately.
+  </Step>
+
+  <Step title="Handle notification taps (optional)">
+    The SDK tracks push notification taps automatically when `autoTrackPushEvents` is enabled. If you need to run custom code when a notification is tapped, implement the `UNUserNotificationCenterDelegate` method and call through to the SDK.
+
+    ```swift
+    extension AppDelegate: UNUserNotificationCenterDelegate {
+        func userNotificationCenter(
+            _ center: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse,
+            withCompletionHandler completionHandler: @escaping () -> Void
+        ) {
+            // Run your custom code here, for example:
+            // CustomerIO.shared.track(name: "push tapped", properties: [:])
+
+            // Always call the SDK handler — it tracks the metric and handles deep links.
+            let handled = MessagingPushAPN.shared.userNotificationCenter(
+                center,
+                didReceive: response,
+                withCompletionHandler: completionHandler
+            )
+
+            // If the SDK did not handle this notification (e.g. it was not from Customer.io),
+            // call the completion handler yourself.
+            if !handled {
+                completionHandler()
+            }
+        }
+    }
+    ```
+
+    To activate this delegate, set it in `didFinishLaunchingWithOptions`:
+
+    ```swift
+    UNUserNotificationCenter.current().delegate = self
+    ```
+
+    <Note>
+    `CioAppDelegateWrapper` sets up notification center handling automatically. Only add the `UNUserNotificationCenterDelegate` extension above if you need custom behavior on tap.
+    </Note>
+  </Step>
+</Steps>
+
+## Configuration reference
+
+```swift
+MessagingPushAPN.initialize(
+    withConfig: MessagingPushConfigBuilder()
+        .autoFetchDeviceToken(true)
+        .autoTrackPushEvents(true)
+        .showPushAppInForeground(true)
+        .appGroupId("group.com.example.app.cio") // required only for Notification Service Extension metric sharing
+        .build()
+)
+```
+
+See [Push notifications overview](/push/overview) for a full description of each option.
+
+## Next steps
+
+- [Rich push notifications](/push/rich-push) — display images in push notifications
+- [Notification Service Extension](/push/notification-service-extension) — required for rich push

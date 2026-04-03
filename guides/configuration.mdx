@@ -1,0 +1,241 @@
+---
+title: "Configuration reference"
+description: "Complete reference for all options available on SDKConfigBuilder."
+---
+
+Use `SDKConfigBuilder` to configure the Customer.io iOS SDK before calling `CustomerIO.initialize(withConfig:)`. All methods on the builder return `self`, so you can chain them fluently.
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .region(.US)
+    .logLevel(.debug)
+    .flushAt(20)
+    .flushInterval(30)
+    .trackApplicationLifecycleEvents(true)
+    .autoTrackDeviceAttributes(true)
+    .autoTrackUIKitScreenViews(enabled: false)
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+## Required parameter
+
+<ParamField path="cdpApiKey" type="String" required>
+  Your Customer.io Data Pipeline API key. Obtained when you create an iOS source in the Customer.io Data Pipelines dashboard.
+
+  ```swift
+  SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+  ```
+</ParamField>
+
+## Region and routing
+
+<ParamField path="region(_:)" type="Region" default="Region.US">
+  Routes SDK traffic to the correct regional data center. When set, the SDK derives default values for `apiHost` and `cdnHost` from the region. Manually setting `apiHost` or `cdnHost` overrides the region-based defaults.
+
+  **Values:**
+  - `.US` — United States data center (default)
+  - `.EU` — European Union data center
+
+  ```swift
+  .region(.EU)
+  ```
+</ParamField>
+
+<ParamField path="apiHost(_:)" type="String" default="Derived from region">
+  Overrides the default API host URL for CDP requests. Useful when routing through a proxy or custom endpoint. If set, this takes precedence over the host derived from `region(_:)`.
+
+  ```swift
+  .apiHost("https://your-proxy.example.com")
+  ```
+</ParamField>
+
+<ParamField path="cdnHost(_:)" type="String" default="Derived from region">
+  Overrides the default CDN host URL. If set, this takes precedence over the host derived from `region(_:)`.
+
+  ```swift
+  .cdnHost("https://your-cdn-proxy.example.com")
+  ```
+</ParamField>
+
+## Logging
+
+<ParamField path="logLevel(_:)" type="CioLogLevel" default="CioLogLevel.error">
+  Controls the verbosity of SDK log output in the Xcode debug console.
+
+  **Values (least to most verbose):**
+  - `.none` — no logs emitted
+  - `.error` — only errors (default)
+  - `.info` — general SDK lifecycle information
+  - `.debug` — all SDK activity; recommended during development
+
+  ```swift
+  .logLevel(.debug)
+  ```
+
+  <Tip>
+    Set `.debug` during development and integration testing. Switch to `.error` or `.none` before shipping to production.
+  </Tip>
+</ParamField>
+
+## Event dispatching
+
+<ParamField path="flushAt(_:)" type="Int" default="20">
+  Number of events queued in memory before the SDK automatically flushes them to the server. Lower values reduce the risk of data loss on app termination but increase network requests.
+
+  ```swift
+  .flushAt(20)
+  ```
+</ParamField>
+
+<ParamField path="flushInterval(_:)" type="Seconds" default="30">
+  Maximum number of seconds between automatic flushes, regardless of how many events are queued. The SDK will flush at least this often while the app is running.
+
+  ```swift
+  .flushInterval(30)
+  ```
+</ParamField>
+
+<ParamField path="flushPolicies(_:)" type="[FlushPolicy]" default="[CountBasedFlushPolicy(), IntervalBasedFlushPolicy()]">
+  Replaces the default set of flush policies with a custom list. Use this when you need precise control over when events are sent. The default policies flush based on count (`flushAt`) and elapsed time (`flushInterval`).
+
+  ```swift
+  .flushPolicies([CountBasedFlushPolicy(), IntervalBasedFlushPolicy()])
+  ```
+</ParamField>
+
+## Auto-tracking
+
+<ParamField path="trackApplicationLifecycleEvents(_:)" type="Bool" default="true">
+  When `true`, the SDK automatically tracks standard application lifecycle events such as Application Installed, Application Updated, Application Opened, and Application Backgrounded.
+
+  ```swift
+  .trackApplicationLifecycleEvents(true)
+  ```
+</ParamField>
+
+<ParamField path="autoTrackDeviceAttributes(_:)" type="Bool" default="true">
+  When `true`, the SDK automatically attaches device attributes to identified profiles, including operating system version, device locale, device model, and app version.
+
+  ```swift
+  .autoTrackDeviceAttributes(true)
+  ```
+</ParamField>
+
+<ParamField path="autoTrackUIKitScreenViews(enabled:autoScreenViewBody:filterAutoScreenViewEvents:)" type="Bool" default="false">
+  Enables automatic screen view tracking for UIKit-based apps. Only available when UIKit is importable (iOS/iPadOS); not available on visionOS.
+
+  **Parameters:**
+  - `enabled` — `true` to turn on auto-tracking (default `true` when the method is called)
+  - `autoScreenViewBody` — optional closure returning a `[String: Any]` dictionary of extra properties to include in every automatic screen event
+  - `filterAutoScreenViewEvents` — optional closure receiving the `UIViewController` about to be tracked; return `false` to suppress that event
+
+  ```swift
+  // Enable with defaults
+  .autoTrackUIKitScreenViews(enabled: true)
+
+  // Enable with a custom body and filter
+  .autoTrackUIKitScreenViews(
+      enabled: true,
+      autoScreenViewBody: {
+          ["environment": "production"]
+      },
+      filterAutoScreenViewEvents: { viewController in
+          // Return false to skip tracking this screen
+          !(viewController is MyPrivateViewController)
+      }
+  )
+  ```
+
+  <Note>
+    `autoTrackUIKitScreenViews` is only compiled when UIKit is available. It has no effect and is not available on visionOS.
+  </Note>
+</ParamField>
+
+## Migration
+
+<ParamField path="migrationSiteId(_:)" type="String" default="nil">
+  Provide your legacy Journeys `siteId` when migrating from an older version of the Customer.io SDK. This enables the SDK to associate pre-migration data with the correct workspace during the transition period.
+
+  ```swift
+  .migrationSiteId("your_legacy_site_id")
+  ```
+</ParamField>
+
+## Deep links
+
+<ParamField path="deepLinkCallback(_:)" type="(URL) -> Bool" default="nil">
+  Registers a callback that is invoked whenever the SDK needs to handle a deep link URL (e.g., from a push notification). Return `true` from the closure if your app handled the URL, or `false` to let the SDK fall back to UIKit's `application(_:continue:restorationHandler:)` and then `UIApplication.open(_:)`.
+
+  Not available in app extensions (`@available(iOSApplicationExtension, unavailable)`).
+
+  ```swift
+  .deepLinkCallback { url in
+      // Handle the deep link URL
+      MyRouter.shared.handle(url: url)
+      return true
+  }
+  ```
+
+  <Tip>
+    Using `deepLinkCallback` is the recommended approach for handling deep links from push notifications. It is more reliable than relying solely on UIKit swizzling, which can conflict with other SDKs such as Firebase.
+  </Tip>
+</ParamField>
+
+## Modules
+
+<ParamField path="addModule(_:)" type="CustomerIOModule" default="[]">
+  Registers an optional Customer.io module to be initialized alongside the core SDK. Call `addModule(_:)` once per module before calling `build()`. Modules are initialized in the order they are added.
+
+  Currently available modules:
+
+  | Module | Package |
+  | :-- | :-- |
+  | `LocationModule` | `CioLocation` |
+
+  ```swift
+  import CioLocation
+
+  let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+      .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+      .build()
+  ```
+</ParamField>
+
+## Complete example
+
+The following example shows every builder option configured explicitly.
+
+```swift
+import CioDataPipelines
+import CioLocation
+
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    // Region
+    .region(.US)
+    // Custom hosts (optional — overrides region defaults)
+    .apiHost("https://cdp.customer.io")
+    .cdnHost("https://cdnx.customer.io")
+    // Logging
+    .logLevel(.debug)
+    // Dispatching
+    .flushAt(20)
+    .flushInterval(30)
+    // Auto-tracking
+    .trackApplicationLifecycleEvents(true)
+    .autoTrackDeviceAttributes(true)
+    .autoTrackUIKitScreenViews(enabled: true)
+    // Migration from Journeys SDK
+    .migrationSiteId("your_legacy_site_id")
+    // Deep links
+    .deepLinkCallback { url in
+        MyRouter.shared.handle(url: url)
+        return true
+    }
+    // Optional modules
+    .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```

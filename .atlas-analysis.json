@@ -1,0 +1,155 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Customer.io iOS SDK",
+  "projectDescription": "Official Swift SDK for iOS that lets you identify users, track events, send push notifications, display in-app messages, and enrich profiles with location data.",
+  "theme": "luma",
+  "primaryColor": "#0d343c",
+  "lightColor": "#e0f8cd",
+  "darkColor": "#79998c",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "getting-started/installation",
+              "getting-started/initialization",
+              "getting-started/migration"
+            ]
+          },
+          {
+            "group": "Core SDK",
+            "pages": [
+              "core/identify",
+              "core/track-events",
+              "core/screen-views",
+              "core/device-attributes"
+            ]
+          },
+          {
+            "group": "Push Notifications",
+            "pages": [
+              "push/overview",
+              "push/apn-setup",
+              "push/fcm-setup",
+              "push/rich-push",
+              "push/notification-service-extension"
+            ]
+          },
+          {
+            "group": "In-App Messaging",
+            "pages": [
+              "in-app/overview",
+              "in-app/event-listeners",
+              "in-app/inbox"
+            ]
+          },
+          {
+            "group": "Location",
+            "pages": [
+              "location/overview",
+              "location/configuration"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/configuration",
+              "guides/visionos",
+              "guides/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "CustomerIO",
+            "pages": [
+              "api/customerio",
+              "api/sdk-config-builder"
+            ]
+          },
+          {
+            "group": "Push",
+            "pages": [
+              "api/messaging-push-apn",
+              "api/messaging-push-fcm",
+              "api/messaging-push-config"
+            ]
+          },
+          {
+            "group": "In-App & Location",
+            "pages": [
+              "api/messaging-in-app",
+              "api/notification-inbox",
+              "api/location-services"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Customer identification and profile management with identify()",
+    "Event tracking for campaigns and analytics with track()",
+    "Push notifications via APNs (Apple Push Notification service)",
+    "Push notifications via Firebase Cloud Messaging (FCM)",
+    "Rich push notifications with images and custom content",
+    "In-app messaging with real-time SSE delivery",
+    "Notification inbox for persistent in-app messages",
+    "Geolocation enrichment via the Location module",
+    "Automatic screen view tracking for UIKit apps",
+    "Automatic device attribute collection",
+    "Modular package architecture — install only what you need",
+    "visionOS support",
+    "Swift Package Manager and CocoaPods support"
+  ],
+  "publicApiSurface": [
+    "CustomerIO.initialize(withConfig:)",
+    "CustomerIO.shared.identify(userId:traits:)",
+    "CustomerIO.shared.clearIdentify()",
+    "CustomerIO.shared.track(name:properties:)",
+    "CustomerIO.shared.screen(title:properties:)",
+    "CustomerIO.shared.registerDeviceToken(_:)",
+    "CustomerIO.shared.deleteDeviceToken()",
+    "CustomerIO.shared.setDeviceAttributes(_:)",
+    "CustomerIO.shared.setProfileAttributes(_:)",
+    "CustomerIO.shared.trackMetric(deliveryID:event:deviceToken:)",
+    "CustomerIO.location.setLastKnownLocation(_:)",
+    "CustomerIO.location.requestLocationUpdate()",
+    "SDKConfigBuilder(cdpApiKey:)",
+    "SDKConfigBuilder.region(_:)",
+    "SDKConfigBuilder.logLevel(_:)",
+    "SDKConfigBuilder.flushAt(_:)",
+    "SDKConfigBuilder.flushInterval(_:)",
+    "SDKConfigBuilder.autoTrackUIKitScreenViews(enabled:)",
+    "SDKConfigBuilder.autoTrackDeviceAttributes(_:)",
+    "SDKConfigBuilder.trackApplicationLifecycleEvents(_:)",
+    "SDKConfigBuilder.deepLinkCallback(_:)",
+    "SDKConfigBuilder.addModule(_:)",
+    "SDKConfigBuilder.build()",
+    "MessagingPushAPN.initialize(withConfig:)",
+    "MessagingPushAPN.shared.registerDeviceToken(apnDeviceToken:)",
+    "MessagingPushAPN.initializeForExtension(withConfig:)",
+    "MessagingPushAPN.shared.didReceive(_:withContentHandler:)",
+    "MessagingPushAPN.shared.serviceExtensionTimeWillExpire()",
+    "MessagingPushConfigBuilder.autoFetchDeviceToken(_:)",
+    "MessagingPushConfigBuilder.autoTrackPushEvents(_:)",
+    "MessagingPushConfigBuilder.showPushAppInForeground(_:)",
+    "MessagingInApp.initialize(withConfig:)",
+    "MessagingInApp.shared.setEventListener(_:)",
+    "MessagingInApp.shared.dismissMessage()",
+    "MessagingInApp.shared.inbox",
+    "NotificationInbox.getMessages(topic:)",
+    "NotificationInbox.addChangeListener(_:topic:)",
+    "NotificationInbox.messages(topic:)",
+    "NotificationInbox.markMessageOpened(message:)",
+    "NotificationInbox.markMessageDeleted(message:)",
+    "MessagingInAppConfigBuilder(siteId:region:)"
+  ]
+}

@@ -1,0 +1,110 @@
+---
+title: "In-app event listeners"
+description: "React to in-app message lifecycle events such as display, dismissal, action clicks, and errors."
+---
+
+The `InAppEventListener` protocol lets you observe the full lifecycle of in-app messages. Use it to log analytics, update UI state, or handle deep links when a user interacts with a message.
+
+## The InAppEventListener protocol
+
+```swift
+public protocol InAppEventListener {
+    func messageShown(message: InAppMessage)
+    func messageDismissed(message: InAppMessage)
+    func errorWithMessage(message: InAppMessage)
+    func messageActionTaken(message: InAppMessage, actionValue: String, actionName: String)
+}
+```
+
+Each method receives an `InAppMessage` value:
+
+| Property      | Type      | Description                                                                           |
+| ------------- | --------- | ------------------------------------------------------------------------------------- |
+| `messageId`   | `String`  | The unique template identifier for this message.                                      |
+| `deliveryId`  | `String?` | The campaign delivery identifier. May be `nil` for test messages sent from the dashboard. |
+| `elementId`   | `String?` | The element identifier for inline messages. `nil` for modal messages.                 |
+
+### Callback descriptions
+
+| Method                | When it is called                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `messageShown`        | The message has been presented to the user.                                                                |
+| `messageDismissed`    | The user or the SDK dismissed the message without taking an action.                                        |
+| `errorWithMessage`    | The SDK encountered an error while trying to display the message.                                          |
+| `messageActionTaken`  | The user tapped a button or link in the message. `actionValue` is the URL or payload; `actionName` is the label. |
+
+## Registering a listener
+
+Call `MessagingInApp.shared.setEventListener(_:)` with your implementation. Only one listener is active at a time — calling this method again replaces the previous listener.
+
+```swift
+import CioMessagingInApp
+
+class InAppAnalyticsListener: InAppEventListener {
+    func messageShown(message: InAppMessage) {
+        print("Message shown: \(message.messageId)")
+    }
+
+    func messageDismissed(message: InAppMessage) {
+        print("Message dismissed: \(message.messageId)")
+    }
+
+    func errorWithMessage(message: InAppMessage) {
+        print("Error displaying message: \(message.messageId)")
+    }
+
+    func messageActionTaken(message: InAppMessage, actionValue: String, actionName: String) {
+        print("Action taken on \(message.messageId): \(actionName) → \(actionValue)")
+        // Handle deep link or custom action
+        if let url = URL(string: actionValue) {
+            UIApplication.shared.open(url)
+        }
+    }
+}
+```
+
+Register the listener after initializing `MessagingInApp`:
+
+```swift
+let listener = InAppAnalyticsListener()
+MessagingInApp.shared.setEventListener(listener)
+```
+
+<Note>
+  Hold a strong reference to your listener object. `setEventListener` does not retain the listener on your behalf — if the object is deallocated, callbacks will stop firing.
+</Note>
+
+## Handling deep links in messageActionTaken
+
+The `actionValue` parameter in `messageActionTaken` contains whatever URL or custom payload you configured in the message. A common pattern is to route this through your app's existing deep link handler:
+
+```swift
+func messageActionTaken(message: InAppMessage, actionValue: String, actionName: String) {
+    guard let url = URL(string: actionValue) else { return }
+    // Route through your existing deep link handler
+    DeepLinkRouter.shared.handle(url: url)
+}
+```
+
+## Removing the listener
+
+Pass `nil` to stop receiving events:
+
+```swift
+MessagingInApp.shared.setEventListener(nil)
+```
+
+This is useful when the object that owns the listener is being deallocated or when you want to temporarily suspend event handling.
+
+```swift
+// In a view controller or coordinator:
+override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    MessagingInApp.shared.setEventListener(self)
+}
+
+override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    MessagingInApp.shared.setEventListener(nil)
+}
+```

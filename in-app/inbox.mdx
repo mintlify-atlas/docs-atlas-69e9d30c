@@ -1,0 +1,229 @@
+---
+title: "Notification inbox"
+description: "Display a persistent inbox of in-app messages that users can read, mark as unread, and delete."
+---
+
+The notification inbox is a persistent message center for your app. Unlike standard in-app messages that appear automatically, inbox messages stay available until the user dismisses them or they expire. Users can view them at any time through a UI you build using the inbox API.
+
+Access the inbox via `MessagingInApp.shared.inbox`, which returns a `NotificationInbox` instance.
+
+```swift
+let inbox = MessagingInApp.shared.inbox
+```
+
+<Warning>
+  Call `MessagingInApp.initialize(withConfig:)` before accessing `MessagingInApp.shared.inbox`. Before initialization, the inbox is a no-op that returns empty results.
+</Warning>
+
+## InboxMessage properties
+
+Each `InboxMessage` has the following properties:
+
+| Property     | Type            | Description                                                                      |
+| ------------ | --------------- | -------------------------------------------------------------------------------- |
+| `queueId`    | `String`        | Internal SDK identifier for the message.                                         |
+| `deliveryId` | `String?`       | The campaign delivery identifier. May be `nil` for test messages.                |
+| `sentAt`     | `Date`          | When the message was sent. Messages are sorted newest first.                     |
+| `expiry`     | `Date?`         | Optional expiration date after which the message may be hidden.                  |
+| `topics`     | `[String]`      | Topic identifiers associated with this message. Empty if no topics are assigned. |
+| `type`       | `String`        | Message type identifier.                                                         |
+| `opened`     | `Bool`          | Whether the user has opened this message.                                        |
+| `priority`   | `Int?`          | Display priority. Lower values indicate higher priority.                          |
+| `properties` | `[String: Any]` | Custom key-value metadata attached to the message.                               |
+
+## Fetching messages
+
+### One-time fetch
+
+Use `getMessages(topic:)` for a one-time snapshot of inbox messages. This is an `async` function suitable for use with Swift Concurrency:
+
+```swift
+let messages = await MessagingInApp.shared.inbox.getMessages()
+
+// With topic filter
+let promotions = await MessagingInApp.shared.inbox.getMessages(topic: "promotions")
+```
+
+## Observing changes
+
+For live UIs, you need to react as messages are added, updated, or deleted. The SDK provides two approaches:
+
+<Tabs>
+  <Tab title="AsyncStream (recommended)">
+    `messages(topic:)` returns an `AsyncStream<[InboxMessage]>` that emits the current list immediately and then again on every change. Use this in `Task` blocks or with `for await` loops.
+
+    The stream cleans itself up automatically when the enclosing `Task` is cancelled — no manual listener removal needed.
+
+    ```swift
+    Task {
+        for await messages in MessagingInApp.shared.inbox.messages() {
+            // Called immediately with current messages, then on every change
+            updateUI(with: messages)
+        }
+    }
+
+    // With topic filter
+    Task {
+        for await messages in MessagingInApp.shared.inbox.messages(topic: "promotions") {
+            updateUI(with: messages)
+        }
+    }
+    ```
+
+    Cancel the `Task` to stop observing:
+
+    ```swift
+    let observationTask = Task {
+        for await messages in MessagingInApp.shared.inbox.messages() {
+            updateUI(with: messages)
+        }
+    }
+
+    // Later, to stop:
+    observationTask.cancel()
+    ```
+  </Tab>
+  <Tab title="Change listener">
+    Implement `NotificationInboxChangeListener` and register it with `addChangeListener(_:topic:)`. The listener is called immediately with the current state and then on every subsequent change.
+
+    Callbacks are always delivered on the main thread, so it is safe to update UI directly.
+
+    ```swift
+    class InboxViewController: UIViewController, NotificationInboxChangeListener {
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            // Must be called from the main thread
+            MessagingInApp.shared.inbox.addChangeListener(self)
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            MessagingInApp.shared.inbox.removeChangeListener(self)
+        }
+
+        // NotificationInboxChangeListener
+        func onMessagesChanged(messages: [InboxMessage]) {
+            // Safe to update UI directly — always called on main thread
+            updateUI(with: messages)
+        }
+    }
+    ```
+
+    <Note>
+      Call `removeChangeListener(_:)` when your view disappears or your object is deallocated. The inbox holds a weak reference to listeners, but removing explicitly prevents spurious callbacks and unnecessary work.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Topic filtering
+
+Topics let you segment inbox messages so different parts of your app only receive relevant messages. Topic matching is case-insensitive.
+
+```swift
+// Only receive messages tagged with "account"
+MessagingInApp.shared.inbox.addChangeListener(self, topic: "account")
+
+// Or with AsyncStream
+for await messages in MessagingInApp.shared.inbox.messages(topic: "account") {
+    updateAccountSection(with: messages)
+}
+```
+
+## Message actions
+
+### Marking messages as read or unread
+
+```swift
+let inbox = MessagingInApp.shared.inbox
+
+// Mark as opened (read)
+inbox.markMessageOpened(message: message)
+
+// Mark as unopened (unread)
+inbox.markMessageUnopened(message: message)
+```
+
+Both methods update local state immediately and sync with the server in the background.
+
+### Deleting a message
+
+```swift
+MessagingInApp.shared.inbox.markMessageDeleted(message: message)
+```
+
+The message is removed from local state immediately and the deletion is synced with the server.
+
+### Tracking clicks
+
+Call `trackMessageClicked` when the user opens or interacts with a message in your UI. This sends a metric event to Customer.io for engagement reporting.
+
+```swift
+// Track a click without a specific action
+MessagingInApp.shared.inbox.trackMessageClicked(message: message)
+
+// Track a click with a named action
+MessagingInApp.shared.inbox.trackMessageClicked(message: message, actionName: "view_details")
+```
+
+## SwiftUI example
+
+The following example shows a complete inbox view using the `AsyncStream` API. The stream starts when the view appears and is cancelled automatically when the view is removed.
+
+```swift
+import SwiftUI
+import CioMessagingInApp
+
+struct InboxView: View {
+    @State private var messages: [InboxMessage] = []
+    @State private var observationTask: Task<Void, Never>?
+
+    var body: some View {
+        List(messages, id: \.queueId) { message in
+            InboxRow(message: message)
+                .onTapGesture {
+                    MessagingInApp.shared.inbox.markMessageOpened(message: message)
+                    MessagingInApp.shared.inbox.trackMessageClicked(message: message)
+                }
+        }
+        .onAppear {
+            observationTask = Task {
+                for await updated in MessagingInApp.shared.inbox.messages() {
+                    await MainActor.run {
+                        messages = updated
+                    }
+                }
+            }
+        }
+        .onDisappear {
+            observationTask?.cancel()
+            observationTask = nil
+        }
+    }
+}
+
+struct InboxRow: View {
+    let message: InboxMessage
+
+    var body: some View {
+        HStack {
+            if !message.opened {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 8, height: 8)
+            }
+            VStack(alignment: .leading) {
+                Text(message.type)
+                    .font(.headline)
+                Text(message.sentAt, style: .relative)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+```
+
+<Tip>
+  Because `AsyncStream` delivers values on a background context, wrap UI state updates in `await MainActor.run { }` when using SwiftUI's `@State` outside of the main thread.
+</Tip>

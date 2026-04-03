@@ -1,0 +1,297 @@
+---
+title: "MessagingInApp"
+description: "In-app messaging module for the Customer.io iOS SDK. Display messages to users inside your app and respond to message lifecycle events."
+---
+
+`MessagingInApp` is the in-app messaging module. Initialize it once on app launch, then use `MessagingInApp.shared` to set event listeners, dismiss messages, and access the notification inbox.
+
+## initialize
+
+Initializes the shared `MessagingInApp` instance. Call this after `CustomerIO.initialize(withConfig:)` in your app launch sequence.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+@discardableResult
+static func initialize(
+    withConfig config: MessagingInAppConfigOptions
+) -> MessagingInAppInstance
+```
+
+<Note>
+  This method is unavailable in app extensions.
+</Note>
+
+<ParamField path="config" type="MessagingInAppConfigOptions" required>
+  Configuration built with `MessagingInAppConfigBuilder`. Requires a `siteId` and `region`.
+</ParamField>
+
+**Returns:** `MessagingInAppInstance` — the initialized in-app module instance.
+
+```swift
+import CioDataPipelines
+import CioMessagingInApp
+
+// In your AppDelegate or SwiftUI App initializer:
+let sdkConfig = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key").build()
+CustomerIO.initialize(withConfig: sdkConfig)
+
+let inAppConfig = MessagingInAppConfigBuilder(
+    siteId: "your_site_id",
+    region: .US
+).build()
+MessagingInApp.initialize(withConfig: inAppConfig)
+```
+
+---
+
+## shared
+
+The singleton instance of `MessagingInApp`. Use this to call all instance methods after initialization.
+
+```swift
+static var shared: MessagingInApp { get }
+```
+
+```swift
+MessagingInApp.shared.setEventListener(myListener)
+```
+
+---
+
+## setEventListener
+
+Registers a listener to receive in-app message lifecycle events. Pass `nil` to remove the current listener.
+
+```swift
+func setEventListener(_ eventListener: InAppEventListener?)
+```
+
+<ParamField path="eventListener" type="InAppEventListener?">
+  An object conforming to `InAppEventListener`, or `nil` to unregister the current listener.
+</ParamField>
+
+```swift
+MessagingInApp.shared.setEventListener(self)
+```
+
+---
+
+## dismissMessage
+
+Programmatically dismisses the currently displayed in-app message.
+
+```swift
+func dismissMessage()
+```
+
+```swift
+MessagingInApp.shared.dismissMessage()
+```
+
+---
+
+## inbox
+
+Provides access to the notification inbox functionality for persistent in-app messages.
+
+```swift
+var inbox: NotificationInbox { get }
+```
+
+<Note>
+  You must call `MessagingInApp.initialize(withConfig:)` before accessing this property. Before initialization, accessing `inbox` returns a no-op implementation that silently ignores all calls.
+</Note>
+
+```swift
+let messages = await MessagingInApp.shared.inbox.getMessages()
+```
+
+See the [NotificationInbox](/api/notification-inbox) reference for a full list of available methods.
+
+---
+
+## InAppEventListener protocol
+
+Implement this protocol to receive callbacks for in-app message lifecycle events. Register your implementation using `setEventListener(_:)`.
+
+```swift
+public protocol InAppEventListener: AutoMockable {
+    func messageShown(message: InAppMessage)
+    func messageDismissed(message: InAppMessage)
+    func errorWithMessage(message: InAppMessage)
+    func messageActionTaken(message: InAppMessage, actionValue: String, actionName: String)
+}
+```
+
+### messageShown
+
+Called when an in-app message becomes visible on screen.
+
+```swift
+func messageShown(message: InAppMessage)
+```
+
+<ParamField path="message" type="InAppMessage" required>
+  The in-app message that was displayed.
+</ParamField>
+
+### messageDismissed
+
+Called when an in-app message is dismissed, either by the user or programmatically.
+
+```swift
+func messageDismissed(message: InAppMessage)
+```
+
+<ParamField path="message" type="InAppMessage" required>
+  The in-app message that was dismissed.
+</ParamField>
+
+### errorWithMessage
+
+Called when an error occurs while displaying an in-app message.
+
+```swift
+func errorWithMessage(message: InAppMessage)
+```
+
+<ParamField path="message" type="InAppMessage" required>
+  The in-app message that encountered an error.
+</ParamField>
+
+### messageActionTaken
+
+Called when the user taps an action button inside an in-app message.
+
+```swift
+func messageActionTaken(
+    message: InAppMessage,
+    actionValue: String,
+    actionName: String
+)
+```
+
+<ParamField path="message" type="InAppMessage" required>
+  The in-app message containing the action.
+</ParamField>
+
+<ParamField path="actionValue" type="String" required>
+  The value associated with the tapped action (e.g., a deep link URL or custom string).
+</ParamField>
+
+<ParamField path="actionName" type="String" required>
+  The name of the action button as configured in the Customer.io dashboard.
+</ParamField>
+
+**Example implementation:**
+
+```swift
+extension MyViewController: InAppEventListener {
+    func messageShown(message: InAppMessage) {
+        print("Message shown: \(message.messageId)")
+    }
+
+    func messageDismissed(message: InAppMessage) {
+        print("Message dismissed: \(message.messageId)")
+    }
+
+    func errorWithMessage(message: InAppMessage) {
+        print("Error displaying message: \(message.messageId)")
+    }
+
+    func messageActionTaken(
+        message: InAppMessage,
+        actionValue: String,
+        actionName: String
+    ) {
+        // Handle deep link or custom action
+        if let url = URL(string: actionValue) {
+            UIApplication.shared.open(url)
+        }
+    }
+}
+```
+
+---
+
+## InAppMessage
+
+Represents an in-app message delivered to the device.
+
+```swift
+public struct InAppMessage: Equatable {
+    public let messageId: String
+    public let deliveryId: String?
+    public let elementId: String?
+}
+```
+
+<ResponseField name="messageId" type="String">
+  The unique identifier for the message template.
+</ResponseField>
+
+<ResponseField name="deliveryId" type="String?">
+  The delivery identifier from Customer.io campaigns. May be `nil` when sending test in-app messages from the dashboard.
+</ResponseField>
+
+<ResponseField name="elementId" type="String?">
+  The element ID for inline in-app messages. `nil` for modal messages.
+</ResponseField>
+
+---
+
+## MessagingInAppConfigBuilder
+
+Builder class for creating `MessagingInAppConfigOptions`.
+
+### Initialization
+
+```swift
+public init(siteId: String, region: Region)
+```
+
+<ParamField path="siteId" type="String" required>
+  Your Customer.io workspace Site ID. Found in **Settings → API Credentials** in your Customer.io workspace.
+</ParamField>
+
+<ParamField path="region" type="Region" required>
+  The workspace region. Use `.US` for the United States data center or `.EU` for the European Union data center.
+</ParamField>
+
+### build
+
+Returns the `MessagingInAppConfigOptions` value.
+
+```swift
+func build() -> MessagingInAppConfigOptions
+```
+
+**Returns:** `MessagingInAppConfigOptions` — the immutable configuration struct containing `siteId` and `region`.
+
+```swift
+let config = MessagingInAppConfigBuilder(
+    siteId: "your_site_id",
+    region: .US
+).build()
+```
+
+---
+
+## MessagingInAppConfigOptions
+
+The immutable configuration struct produced by `MessagingInAppConfigBuilder.build()`.
+
+```swift
+public struct MessagingInAppConfigOptions {
+    public let siteId: String
+    public let region: Region
+}
+```
+
+<ResponseField name="siteId" type="String">
+  Workspace Site ID used to fetch in-app messages.
+</ResponseField>
+
+<ResponseField name="region" type="Region">
+  Workspace region for routing in-app message requests.
+</ResponseField>

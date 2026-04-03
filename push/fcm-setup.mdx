@@ -1,0 +1,193 @@
+---
+title: "Push notifications with FCM"
+description: "Set up push notifications in your iOS app using Firebase Cloud Messaging and the Customer.io SDK."
+---
+
+This guide walks through integrating the `CioMessagingPushFCM` module into your iOS app. FCM requires Firebase to be configured separately; the Customer.io SDK receives the FCM token from Firebase and registers it with your workspace.
+
+## Prerequisites
+
+- Customer.io SDK initialized with `CustomerIO.initialize(withConfig:)` before calling any push setup.
+- Firebase project with an APNs key or certificate uploaded to the Firebase console.
+- Firebase configured in your Xcode project (`GoogleService-Info.plist` added, `FirebaseApp.configure()` called).
+- Push Notifications capability enabled in your Xcode project.
+
+## How it works
+
+FCM uses a two-step token flow:
+
+1. iOS provides an APNs device token to your app.
+2. Firebase exchanges the APNs token for an FCM registration token.
+
+The Customer.io SDK registers the FCM token (not the raw APNs token) with your workspace. When `autoFetchDeviceToken` is enabled, the SDK intercepts the APNs token, passes it to Firebase, and then registers the resulting FCM token automatically.
+
+<Steps>
+  <Step title="Install the packages">
+    Add `CioMessagingPushFCM` and the Firebase wrapper to your project.
+
+    **CocoaPods** — add to your `Podfile`:
+
+    ```ruby
+    pod 'CustomerIOMessagingPushFCM'
+    pod 'CioFirebaseWrapper', '~> 1.0.0'
+    # Firebase Messaging is pulled in automatically.
+    # To pin a specific version:
+    # pod 'FirebaseMessaging', '~> 10.6'
+    ```
+
+    **Swift Package Manager** — add the Customer.io iOS SDK package and select the `CioMessagingPushFCM` target. Add Firebase iOS SDK separately and select `FirebaseMessaging`.
+  </Step>
+
+  <Step title="Configure Firebase">
+    Follow the [Firebase iOS setup guide](https://firebase.google.com/docs/cloud-messaging/ios/client) to add your `GoogleService-Info.plist` and call `FirebaseApp.configure()` before any other Firebase or Customer.io code runs.
+
+    ```swift
+    import FirebaseCore
+    import UIKit
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        // Firebase must be configured before Customer.io
+        FirebaseApp.configure()
+
+        // ...
+        return true
+    }
+    ```
+  </Step>
+
+  <Step title="Initialize the Customer.io SDK and push module">
+    Initialize `CustomerIO` first, then `MessagingPushFCM`.
+
+    ```swift
+    import CioDataPipelines
+    import CioMessagingPushFCM
+    import FirebaseCore
+    import UIKit
+
+    class AppDelegate: NSObject, UIApplicationDelegate {
+        func application(
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+        ) -> Bool {
+            FirebaseApp.configure()
+
+            CustomerIO.initialize(
+                withConfig: SDKConfigBuilder(cdpApiKey: "your-cdp-api-key")
+                    .region(.US)
+                    .build()
+            )
+
+            MessagingPushFCM.initialize(
+                withConfig: MessagingPushConfigBuilder()
+                    .autoFetchDeviceToken(true)
+                    .autoTrackPushEvents(true)
+                    .showPushAppInForeground(true)
+                    .build()
+            )
+
+            return true
+        }
+    }
+    ```
+
+    <Note>
+    `MessagingPushFCM.initialize` is provided by the `CioFirebaseWrapper` package, which bridges the Firebase SDK to the Customer.io SDK. Make sure that package is installed alongside `CioMessagingPushFCM`.
+    </Note>
+  </Step>
+
+  <Step title="Pass the FCM token manually (optional)">
+    When `autoFetchDeviceToken` is enabled (the default), the SDK handles token registration automatically. If you disable auto-fetch or need to register tokens from a custom Firebase delegate, call `registerDeviceToken(fcmToken:)` directly.
+
+    ```swift
+    import CioMessagingPushFCM
+
+    // From your Firebase messaging delegate:
+    func messaging(_ messaging: Any, didReceiveRegistrationToken fcmToken: String?) {
+        MessagingPush.shared.messaging(messaging, didReceiveRegistrationToken: fcmToken)
+    }
+    ```
+
+    Or register a token string directly:
+
+    ```swift
+    MessagingPush.shared.registerDeviceToken(fcmToken: "your-fcm-token")
+    ```
+  </Step>
+
+  <Step title="Request push permission">
+    Request notification authorization before iOS will deliver push notifications.
+
+    ```swift
+    import UserNotifications
+
+    func requestPushPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            if granted {
+                DispatchQueue.main.async {
+                    UIApplication.shared.registerForRemoteNotifications()
+                }
+            }
+        }
+    }
+    ```
+
+    Call this from an appropriate point in your app's onboarding or settings flow.
+  </Step>
+
+  <Step title="Handle notification taps (optional)">
+    The SDK tracks push notification taps automatically when `autoTrackPushEvents` is enabled. To run custom code on tap, implement `UNUserNotificationCenterDelegate` and call through to the SDK.
+
+    ```swift
+    extension AppDelegate: UNUserNotificationCenterDelegate {
+        func userNotificationCenter(
+            _ center: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse,
+            withCompletionHandler completionHandler: @escaping () -> Void
+        ) {
+            let handled = MessagingPush.shared.userNotificationCenter(
+                center,
+                didReceive: response,
+                withCompletionHandler: completionHandler
+            )
+
+            if !handled {
+                completionHandler()
+            }
+        }
+    }
+    ```
+
+    Activate the delegate in `didFinishLaunchingWithOptions`:
+
+    ```swift
+    UNUserNotificationCenter.current().delegate = self
+    ```
+
+    <Warning>
+    When FCM method swizzling is enabled (the default), FCM may intercept `application(_:continue:restorationHandler:)` in SwiftUI-based apps. Use the `deepLinkCallback` option on `SDKConfigBuilder` as a reliable alternative for handling deep links in that case.
+    </Warning>
+  </Step>
+</Steps>
+
+## Configuration reference
+
+```swift
+MessagingPushFCM.initialize(
+    withConfig: MessagingPushConfigBuilder()
+        .autoFetchDeviceToken(true)
+        .autoTrackPushEvents(true)
+        .showPushAppInForeground(true)
+        .appGroupId("group.com.example.app.cio") // required only for Notification Service Extension metric sharing
+        .build()
+)
+```
+
+See [Push notifications overview](/push/overview) for a full description of each option.
+
+## Next steps
+
+- [Rich push notifications](/push/rich-push) — display images in push notifications
+- [Notification Service Extension](/push/notification-service-extension) — required for rich push

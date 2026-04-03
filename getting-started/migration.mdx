@@ -1,0 +1,55 @@
+---
+title: "Migration guide"
+description: "Upgrade from an older Customer.io iOS SDK version."
+---
+
+## Migrating from SDK v3.x to v4.x
+
+SDK v4.0 introduced a breaking change: Firebase Cloud Messaging (FCM) was moved out of the main SDK package into a separate `MessagingPushFCM` package. This reduces the binary size for apps that don't use FCM.
+
+<Steps>
+  <Step title="Update your dependencies">
+    If you use FCM push, explicitly add `MessagingPushFCM` to your project.
+
+    **Swift Package Manager:** In Xcode, go to your package dependency and add the `MessagingPushFCM` product.
+
+    **CocoaPods:**
+    ```ruby Podfile
+    pod 'CustomerIOMessagingPushFCM'
+    ```
+  </Step>
+  <Step title="Update your imports">
+    If you were importing the combined push module, update to the FCM-specific import:
+
+    ```swift
+    // Before (v3.x)
+    import CustomerIOMessagingPush
+
+    // After (v4.x) — FCM users
+    import CioMessagingPushFCM
+    ```
+  </Step>
+  <Step title="Verify initialization">
+    The initialization API is unchanged. Confirm your `MessagingPushFCM.initialize(withConfig:)` call is present in your AppDelegate.
+  </Step>
+</Steps>
+
+## Migrating from the legacy Journeys SDK
+
+If you are upgrading from the older Customer.io Journeys SDK (v1.x/v2.x), pass your existing `siteId` via `migrationSiteId` so the SDK can migrate any previously identified user and pending background queue tasks.
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+    .migrationSiteId("YOUR_LEGACY_SITE_ID")
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+<Note>
+You only need `migrationSiteId` during the transition period. Once all your users have upgraded to the new SDK version, you can remove it.
+</Note>
+
+The migration assistant automatically:
+- Re-identifies any previously identified user in the new data pipeline
+- Processes any tasks that were queued in the old background queue

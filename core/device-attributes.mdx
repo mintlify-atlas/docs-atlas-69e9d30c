@@ -1,0 +1,84 @@
+---
+title: "Device attributes"
+description: "Manage device tokens and custom device attributes for the current user's device."
+---
+
+Device attributes describe the device a user is on. The SDK sends these attributes whenever a device token is registered, and you can extend them with your own custom data.
+
+## Auto-tracked attributes
+
+When `autoTrackDeviceAttributes` is enabled (the default), the SDK automatically collects and sends the following attributes with every device registration:
+
+| Attribute | Description |
+| --- | --- |
+| `cio_sdk_version` | Version of the Customer.io SDK |
+| `app_version` | Your app's current version string |
+| `device_locale` | The device's locale setting |
+| `device_manufacturer` | Device manufacturer (e.g., `"Apple"`) |
+| `device_model` | Device model identifier (e.g., `"iPhone15,2"`) |
+| `device_os` | Operating system version |
+| `push_enabled` | Whether push notifications are authorized (`"true"` or `"false"`) |
+
+To disable automatic attribute collection, set `autoTrackDeviceAttributes` to `false` in your SDK configuration:
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "your-cdp-api-key")
+    .autoTrackDeviceAttributes(false)
+    .build()
+```
+
+## Add custom device attributes
+
+Call `setDeviceAttributes(_:)` to attach custom key-value data to the device. These attributes are merged with the auto-tracked ones on the next device registration update.
+
+```swift
+CustomerIO.shared.setDeviceAttributes([
+    "app_theme": "dark",
+    "notifications_enabled": "true",
+    "last_active_tab": "home"
+])
+```
+
+## Register a device token
+
+Call `registerDeviceToken(_:)` with the APNs or FCM device token to associate the device with the currently identified user. If no user is identified, the token is associated with an anonymous profile.
+
+```swift
+CustomerIO.shared.registerDeviceToken(deviceToken)
+```
+
+<Note>
+  When using the Customer.io Messaging Push module (APN or FCM), device token registration is handled automatically. Call `registerDeviceToken` directly only when building a custom push integration.
+</Note>
+
+A common place to call this is in your `AppDelegate` after receiving the token from APNs:
+
+```swift
+func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+) {
+    let tokenString = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
+    CustomerIO.shared.registerDeviceToken(tokenString)
+}
+```
+
+## Delete a device token
+
+Call `deleteDeviceToken()` to remove the device token from the current user's profile. Use this when a user opts out of push notifications or signs out and you want to stop delivering pushes to the device.
+
+```swift
+CustomerIO.shared.deleteDeviceToken()
+```
+
+## Read the registered token
+
+Use the `registeredDeviceToken` property to retrieve the token currently registered with the SDK.
+
+```swift
+if let token = CustomerIO.shared.registeredDeviceToken {
+    print("Registered device token: \(token)")
+}
+```
+
+This returns `nil` if no token has been registered yet.

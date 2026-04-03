@@ -1,0 +1,300 @@
+---
+title: "MessagingPushFCM"
+description: "Firebase Cloud Messaging (FCM) integration for the Customer.io iOS SDK. Handles FCM token registration, push metrics, and rich push notifications."
+---
+
+`MessagingPushFCM` is the FCM-specific push module for Customer.io. Import `CioMessagingPushFCM` in your app and extension targets—you do not need a separate import for `CioMessagingPush`.
+
+<Note>
+  The Customer.io FCM module works alongside the Firebase iOS SDK. You must configure Firebase in your app before calling any `MessagingPushFCM` methods.
+</Note>
+
+## initialize (via SDK setup)
+
+The FCM module is initialized internally when you use the SDK. Use `MessagingPushFCM.initialize(withConfig:)` as shown in the setup guide for your Firebase-based app. The `internalSetup` method is used internally and is not intended for direct use.
+
+For Notification Service Extensions, use `initializeForExtension(withConfig:)`.
+
+---
+
+## initializeForExtension
+
+Initializes the push module inside a Notification Service Extension. Use this instead of the app-level initializer in extension targets.
+
+```swift
+@available(iOS, unavailable)
+@available(visionOS, unavailable)
+@available(iOSApplicationExtension, introduced: 13.0)
+@available(visionOSApplicationExtension, introduced: 1.0)
+@discardableResult
+static func initializeForExtension(
+    withConfig config: MessagingPushConfigOptions
+) -> MessagingPushInstance
+```
+
+<ParamField path="config" type="MessagingPushConfigOptions" required>
+  Configuration built with `MessagingPushConfigBuilder(cdpApiKey:)`. The `cdpApiKey` is required in extensions for metric tracking.
+</ParamField>
+
+**Returns:** `MessagingPushInstance` — the initialized push module instance.
+
+```swift
+// NotificationService.swift
+import CioMessagingPushFCM
+
+class NotificationService: UNNotificationServiceExtension {
+    override func didReceive(
+        _ request: UNNotificationRequest,
+        withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+    ) {
+        let config = MessagingPushConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .build()
+        MessagingPushFCM.initializeForExtension(withConfig: config)
+
+        MessagingPush.shared.didReceive(request, withContentHandler: contentHandler)
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        MessagingPush.shared.serviceExtensionTimeWillExpire()
+    }
+}
+```
+
+---
+
+## registerDeviceToken(fcmToken:)
+
+Registers an FCM device token string with Customer.io. Tokens arrive as `String?` from the Firebase SDK. If `fcmToken` is `nil`, the call is ignored.
+
+```swift
+func registerDeviceToken(fcmToken: String?)
+```
+
+<ParamField path="fcmToken" type="String?">
+  The FCM registration token string. Pass `nil` to no-op; the SDK does not delete the token when `nil` is supplied.
+</ParamField>
+
+```swift
+MessagingPush.shared.registerDeviceToken(fcmToken: token)
+```
+
+---
+
+## messaging(_:didReceiveRegistrationToken:)
+
+Firebase Messaging delegate integration method. Forwards a new FCM token to `registerDeviceToken(fcmToken:)`. Call this from your `MessagingDelegate` implementation.
+
+```swift
+func messaging(
+    _ messaging: Any,
+    didReceiveRegistrationToken fcmToken: String?
+)
+```
+
+<ParamField path="messaging" type="Any" required>
+  The `Messaging` object passed by the Firebase SDK.
+</ParamField>
+
+<ParamField path="fcmToken" type="String?">
+  The new FCM registration token. If `nil`, the call is ignored.
+</ParamField>
+
+```swift
+// AppDelegate.swift
+import Firebase
+import CioMessagingPushFCM
+
+extension AppDelegate: MessagingDelegate {
+    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        MessagingPush.shared.messaging(messaging, didReceiveRegistrationToken: fcmToken)
+    }
+}
+```
+
+---
+
+## application(_:didFailToRegisterForRemoteNotificationsWithError:)
+
+Convenience AppDelegate integration method. Deletes the stored device token when APN registration fails (which also causes FCM token delivery to fail).
+
+```swift
+func application(
+    _ application: Any,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+)
+```
+
+<ParamField path="application" type="Any" required>
+  The application object passed by UIKit.
+</ParamField>
+
+<ParamField path="error" type="Error" required>
+  The error returned by the OS when APN registration failed.
+</ParamField>
+
+```swift
+func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+) {
+    MessagingPush.shared.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+}
+```
+
+---
+
+## deleteDeviceToken
+
+Removes the currently registered push device token from Customer.io.
+
+```swift
+func deleteDeviceToken()
+```
+
+```swift
+MessagingPush.shared.deleteDeviceToken()
+```
+
+---
+
+## trackMetric
+
+Manually tracks a push notification delivery metric.
+
+```swift
+func trackMetric(
+    deliveryID: String,
+    event: Metric,
+    deviceToken: String
+)
+```
+
+<ParamField path="deliveryID" type="String" required>
+  The delivery ID from the Customer.io push notification payload.
+</ParamField>
+
+<ParamField path="event" type="Metric" required>
+  The metric event to report. One of `.delivered`, `.opened`, or `.converted`.
+</ParamField>
+
+<ParamField path="deviceToken" type="String" required>
+  The FCM registration token associated with the notification.
+</ParamField>
+
+```swift
+MessagingPush.shared.trackMetric(
+    deliveryID: "delivery_abc123",
+    event: .opened,
+    deviceToken: "fcm_token_string"
+)
+```
+
+---
+
+## didReceive(_:withContentHandler:)
+
+Used in a Notification Service Extension to enrich push notifications (e.g., attach images) before display. Returns `true` if the notification was sent by Customer.io; returns `false` if not, and the `contentHandler` is not called.
+
+```swift
+@discardableResult
+func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+) -> Bool
+```
+
+<ParamField path="request" type="UNNotificationRequest" required>
+  The notification request received by the extension.
+</ParamField>
+
+<ParamField path="contentHandler" type="(UNNotificationContent) -> Void" required>
+  The completion handler provided by the OS. Call it with the (optionally modified) notification content.
+</ParamField>
+
+**Returns:** `Bool` — `true` if the SDK handled this notification; `false` otherwise.
+
+---
+
+## serviceExtensionTimeWillExpire
+
+Called by the OS when the Notification Service Extension is about to be terminated. Cancels in-flight network requests and delivers the best available notification content.
+
+```swift
+func serviceExtensionTimeWillExpire()
+```
+
+```swift
+override func serviceExtensionTimeWillExpire() {
+    messagingPush.serviceExtensionTimeWillExpire()
+}
+```
+
+---
+
+## userNotificationCenter(_:didReceive:)
+
+Handles a user's tap or interaction with a push notification. Returns the parsed Customer.io push payload, or `nil` if the notification was not sent by Customer.io.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse
+) -> CustomerIOParsedPushPayload?
+```
+
+<ParamField path="center" type="UNUserNotificationCenter" required>
+  The notification center object.
+</ParamField>
+
+<ParamField path="response" type="UNNotificationResponse" required>
+  The response describing the user's interaction.
+</ParamField>
+
+**Returns:** `CustomerIOParsedPushPayload?` — the parsed Customer.io payload if applicable, or `nil`.
+
+---
+
+## userNotificationCenter(_:didReceive:withCompletionHandler:)
+
+Handles a user's interaction with a push notification and calls a completion handler when finished.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+) -> Bool
+```
+
+<ParamField path="center" type="UNUserNotificationCenter" required>
+  The notification center object.
+</ParamField>
+
+<ParamField path="response" type="UNNotificationResponse" required>
+  The response describing the user's interaction.
+</ParamField>
+
+<ParamField path="completionHandler" type="() -> Void" required>
+  The completion handler to call after processing.
+</ParamField>
+
+**Returns:** `Bool` — `true` if the SDK handled this notification; `false` otherwise.
+
+```swift
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+) {
+    let handled = MessagingPush.shared.userNotificationCenter(
+        center,
+        didReceive: response,
+        withCompletionHandler: completionHandler
+    )
+    if !handled {
+        completionHandler()
+    }
+}
+```

@@ -1,0 +1,221 @@
+---
+title: "LocationServices"
+description: "Location module for the Customer.io iOS SDK. Send device location to Customer.io for location-based targeting and segmentation."
+---
+
+The Customer.io Location module sends device location data to Customer.io. Register `LocationModule` via `SDKConfigBuilder.addModule(_:)` before calling `CustomerIO.initialize(withConfig:)`, then access the module through `CustomerIO.location`.
+
+The SDK does **not** request location permission. Your app must prompt for authorization using `CLLocationManager` before calling location APIs.
+
+```swift
+// Setup
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+    .build()
+CustomerIO.initialize(withConfig: config)
+
+// Usage
+CustomerIO.location.requestLocationUpdate()
+```
+
+---
+
+## CustomerIO.location
+
+The static accessor for the Location module. Returns an object conforming to `LocationServices`. Before the module is initialized, this returns a no-op implementation that logs an error when called.
+
+```swift
+static var location: LocationServices { get }
+```
+
+```swift
+CustomerIO.location.setLastKnownLocation(clLocation)
+CustomerIO.location.requestLocationUpdate()
+```
+
+---
+
+## LocationServices protocol
+
+The public API for the Location module.
+
+```swift
+public protocol LocationServices: AnyObject {
+    func setLastKnownLocation(_ location: CLLocation)
+    func requestLocationUpdate()
+}
+```
+
+---
+
+## setLastKnownLocation
+
+Sends a `CLLocation` value to Customer.io. Use this when your app already manages its own `CLLocationManager` and you want to forward location data to Customer.io without the SDK managing location permissions directly.
+
+```swift
+func setLastKnownLocation(_ location: CLLocation)
+```
+
+<ParamField path="location" type="CLLocation" required>
+  The location to track. Must have valid coordinates (`CLLocationCoordinate2DIsValid` must return `true`). Locations with invalid coordinates are silently ignored.
+</ParamField>
+
+```swift
+// In your CLLocationManagerDelegate:
+func locationManager(
+    _ manager: CLLocationManager,
+    didUpdateLocations locations: [CLLocation]
+) {
+    if let location = locations.last {
+        CustomerIO.location.setLastKnownLocation(location)
+    }
+}
+```
+
+<Note>
+  If `LocationConfig.mode` is `.off`, this method is a no-op and logs a debug message.
+</Note>
+
+---
+
+## requestLocationUpdate
+
+Starts a single location update using the device's Core Location services and sends the result to Customer.io. Runs in a background task. No-ops if:
+
+- Location tracking mode is `.off`
+- Location permission has not been granted
+- A location request is already in progress
+
+```swift
+func requestLocationUpdate()
+```
+
+```swift
+CustomerIO.location.requestLocationUpdate()
+```
+
+<Note>
+  The SDK does not request location permission. You must call `CLLocationManager.requestWhenInUseAuthorization()` or `requestAlwaysAuthorization()` in your app before calling this method.
+</Note>
+
+---
+
+## LocationModule
+
+The module class registered with `SDKConfigBuilder.addModule(_:)` to enable location tracking.
+
+```swift
+public final class LocationModule: CustomerIOModule {
+    public let moduleName: String  // "Location"
+
+    public init(config: LocationConfig)
+}
+```
+
+<ParamField path="config" type="LocationConfig" required>
+  The location configuration specifying the tracking mode.
+</ParamField>
+
+<Note>
+  `LocationModule.initialize()` is called internally by the SDK on the main thread. `CustomerIO.initialize(withConfig:)` must be called from the main thread when the Location module is registered.
+</Note>
+
+```swift
+let locationModule = LocationModule(config: LocationConfig(mode: .onAppStart))
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .addModule(locationModule)
+    .build()
+CustomerIO.initialize(withConfig: config)
+```
+
+---
+
+## LocationConfig
+
+Configuration for the Customer.io Location module. Specifies how the SDK should track and send location data.
+
+```swift
+public struct LocationConfig: Sendable {
+    public let mode: LocationTrackingMode
+
+    public init(mode: LocationTrackingMode)
+}
+```
+
+<ParamField path="mode" type="LocationTrackingMode" required>
+  The location tracking behavior. See `LocationTrackingMode` below.
+</ParamField>
+
+```swift
+let config = LocationConfig(mode: .onAppStart)
+```
+
+---
+
+## LocationTrackingMode
+
+Controls when and how the SDK tracks location.
+
+```swift
+public enum LocationTrackingMode: Sendable {
+    case off
+    case manual
+    case onAppStart
+}
+```
+
+<ResponseField name="off" type="LocationTrackingMode">
+  Location tracking is disabled. All location APIs (`setLastKnownLocation(_:)`, `requestLocationUpdate()`) are silent no-ops.
+</ResponseField>
+
+<ResponseField name="manual" type="LocationTrackingMode">
+  The SDK does not automatically request location. Your app must call `requestLocationUpdate()` or `setLastKnownLocation(_:)` when you want to send a location.
+</ResponseField>
+
+<ResponseField name="onAppStart" type="LocationTrackingMode">
+  The SDK automatically requests a location update once per app launch when the app becomes active and location permission is granted. Your app may still call the location APIs manually at any time.
+</ResponseField>
+
+---
+
+## Complete example
+
+```swift
+import CioDataPipelines
+import CioLocation
+import CoreLocation
+
+@main
+struct MyApp: App {
+    init() {
+        let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .region(.US)
+            .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+            .build()
+        CustomerIO.initialize(withConfig: config)
+    }
+
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
+
+// For manual mode — forward location from your CLLocationManagerDelegate:
+class LocationHandler: NSObject, CLLocationManagerDelegate {
+    let manager = CLLocationManager()
+
+    func start() {
+        manager.delegate = self
+        manager.requestWhenInUseAuthorization()
+    }
+
+    func locationManager(
+        _ manager: CLLocationManager,
+        didUpdateLocations locations: [CLLocation]
+    ) {
+        if let location = locations.last {
+            CustomerIO.location.setLastKnownLocation(location)
+        }
+    }
+}
+```

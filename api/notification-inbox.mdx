@@ -1,0 +1,352 @@
+---
+title: "NotificationInbox"
+description: "Protocol and types for managing persistent in-app inbox messages. Retrieve, observe, and update message state for the current identified user."
+---
+
+`NotificationInbox` manages persistent inbox messages for the currently identified user. Access it via `MessagingInApp.shared.inbox` after initializing the in-app module.
+
+Messages are automatically fetched and kept in sync. All changes are delivered on the main thread, making it safe to update your UI directly from callbacks.
+
+```swift
+let inbox = MessagingInApp.shared.inbox
+```
+
+---
+
+## getMessages
+
+Retrieves the current list of inbox messages as a one-time async call.
+
+```swift
+func getMessages(topic: String?) async -> [InboxMessage]
+```
+
+<ParamField path="topic" type="String?">
+  Optional topic filter. When provided, only messages whose `topics` array contains this string (case-insensitive) are returned. Pass `nil` to retrieve all messages.
+</ParamField>
+
+**Returns:** `[InboxMessage]` — the current inbox messages for the user, sorted by `sentAt` (newest first).
+
+```swift
+// All messages
+let messages = await MessagingInApp.shared.inbox.getMessages(topic: nil)
+
+// Filtered by topic
+let promoMessages = await MessagingInApp.shared.inbox.getMessages(topic: "promotions")
+```
+
+A no-argument convenience overload is also available:
+
+```swift
+func getMessages() async -> [InboxMessage]
+```
+
+```swift
+let messages = await MessagingInApp.shared.inbox.getMessages()
+```
+
+---
+
+## messages(topic:)
+
+Returns an `AsyncStream` that emits the current message list immediately, then emits again whenever messages change. Preferred over `addChangeListener(_:topic:)` for new code because it eliminates listener lifecycle management.
+
+```swift
+func messages(topic: String?) -> AsyncStream<[InboxMessage]>
+```
+
+<ParamField path="topic" type="String?">
+  Optional topic filter. If provided, only messages with a matching topic are emitted. Case-insensitive. Pass `nil` to observe all messages.
+</ParamField>
+
+**Returns:** `AsyncStream<[InboxMessage]>` — an async stream that emits once immediately with the current state, then on each subsequent change. Sorted by `sentAt` (newest first). Automatically cleans up when the iteration ends or the enclosing task is cancelled.
+
+```swift
+Task {
+    for await messages in MessagingInApp.shared.inbox.messages(topic: nil) {
+        updateUI(with: messages)
+    }
+}
+```
+
+A no-argument convenience overload is also available:
+
+```swift
+func messages() -> AsyncStream<[InboxMessage]>
+```
+
+---
+
+## addChangeListener(_:topic:)
+
+Registers a `NotificationInboxChangeListener` to receive inbox updates. The listener is immediately called with the current message list, then again on each subsequent change.
+
+```swift
+@MainActor
+func addChangeListener(_ listener: NotificationInboxChangeListener, topic: String?)
+```
+
+<Note>
+  Must be called from the main thread. Remove the listener with `removeChangeListener(_:)` when it is no longer needed (typically in `viewDidDisappear` or `deinit`) to stop receiving updates.
+</Note>
+
+<ParamField path="listener" type="NotificationInboxChangeListener" required>
+  An object conforming to `NotificationInboxChangeListener`. Held weakly by the inbox.
+</ParamField>
+
+<ParamField path="topic" type="String?">
+  Optional topic filter. If provided, only messages with a matching topic are delivered to this listener. Case-insensitive. Pass `nil` to receive all messages.
+</ParamField>
+
+```swift
+// In a UIViewController
+override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    MessagingInApp.shared.inbox.addChangeListener(self, topic: nil)
+}
+
+override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    MessagingInApp.shared.inbox.removeChangeListener(self)
+}
+```
+
+A no-argument convenience overload for observing all messages:
+
+```swift
+@MainActor
+func addChangeListener(_ listener: NotificationInboxChangeListener)
+```
+
+---
+
+## removeChangeListener
+
+Unregisters a listener from receiving inbox updates. Removes all registrations for the listener, regardless of the topic filter used when registering. Can be called from any thread.
+
+```swift
+func removeChangeListener(_ listener: NotificationInboxChangeListener)
+```
+
+<ParamField path="listener" type="NotificationInboxChangeListener" required>
+  The listener to remove. Removal is scheduled asynchronously on the main thread; the listener may receive one final callback before removal completes.
+</ParamField>
+
+```swift
+MessagingInApp.shared.inbox.removeChangeListener(self)
+```
+
+---
+
+## markMessageOpened
+
+Marks an inbox message as opened (read). Updates local state immediately and syncs the change with Customer.io servers.
+
+```swift
+func markMessageOpened(message: InboxMessage)
+```
+
+<ParamField path="message" type="InboxMessage" required>
+  The inbox message to mark as opened.
+</ParamField>
+
+```swift
+MessagingInApp.shared.inbox.markMessageOpened(message: message)
+```
+
+---
+
+## markMessageUnopened
+
+Marks an inbox message as unopened (unread). Updates local state immediately and syncs with servers.
+
+```swift
+func markMessageUnopened(message: InboxMessage)
+```
+
+<ParamField path="message" type="InboxMessage" required>
+  The inbox message to mark as unopened.
+</ParamField>
+
+```swift
+MessagingInApp.shared.inbox.markMessageUnopened(message: message)
+```
+
+---
+
+## markMessageDeleted
+
+Marks an inbox message as deleted. Removes the message from local state immediately and syncs with servers.
+
+```swift
+func markMessageDeleted(message: InboxMessage)
+```
+
+<ParamField path="message" type="InboxMessage" required>
+  The inbox message to delete.
+</ParamField>
+
+```swift
+MessagingInApp.shared.inbox.markMessageDeleted(message: message)
+```
+
+---
+
+## trackMessageClicked
+
+Sends a click metric event to Customer.io for the specified message and action.
+
+```swift
+func trackMessageClicked(message: InboxMessage, actionName: String?)
+```
+
+<ParamField path="message" type="InboxMessage" required>
+  The inbox message that was clicked.
+</ParamField>
+
+<ParamField path="actionName" type="String?">
+  The name of the specific action clicked (e.g., `"view_details"`, `"dismiss"`). Pass `nil` for a generic click event.
+</ParamField>
+
+```swift
+MessagingInApp.shared.inbox.trackMessageClicked(
+    message: message,
+    actionName: "view_details"
+)
+```
+
+A no-argument convenience overload is also available:
+
+```swift
+func trackMessageClicked(message: InboxMessage)
+```
+
+---
+
+## NotificationInboxChangeListener protocol
+
+Implement this protocol to observe inbox changes via the delegate pattern. Callbacks are always delivered on the main thread.
+
+```swift
+@MainActor
+public protocol NotificationInboxChangeListener: AnyObject {
+    func onMessagesChanged(messages: [InboxMessage])
+}
+```
+
+### onMessagesChanged
+
+Called immediately upon registration with the current message list, then again whenever messages are added, updated, or removed.
+
+```swift
+func onMessagesChanged(messages: [InboxMessage])
+```
+
+<ParamField path="messages" type="[InboxMessage]" required>
+  The current inbox messages after the change, filtered by topic if a filter was specified during registration. Sorted by `sentAt` (newest first).
+</ParamField>
+
+```swift
+extension InboxViewController: NotificationInboxChangeListener {
+    func onMessagesChanged(messages: [InboxMessage]) {
+        self.messages = messages
+        tableView.reloadData()
+    }
+}
+```
+
+---
+
+## InboxMessage
+
+Represents a single persistent inbox message for the current user.
+
+```swift
+public struct InboxMessage: Equatable, CustomStringConvertible, @unchecked Sendable {
+    public let queueId: String
+    public let deliveryId: String?
+    public let expiry: Date?
+    public let sentAt: Date
+    public let topics: [String]
+    public let type: String
+    public let opened: Bool
+    public let priority: Int?
+    public let properties: [String: Any]
+}
+```
+
+<ResponseField name="queueId" type="String">
+  Internal SDK identifier for this message. Use this as a stable key when rendering lists.
+</ResponseField>
+
+<ResponseField name="deliveryId" type="String?">
+  Unique identifier for this message delivery from Customer.io. May be `nil` in some configurations.
+</ResponseField>
+
+<ResponseField name="expiry" type="Date?">
+  Optional expiration date. Messages may be hidden or removed after this date. `nil` means no expiration.
+</ResponseField>
+
+<ResponseField name="sentAt" type="Date">
+  The date and time the message was sent. Used for sorting; messages are ordered newest first.
+</ResponseField>
+
+<ResponseField name="topics" type="[String]">
+  List of topic identifiers associated with this message. Empty array if the message has no topics.
+</ResponseField>
+
+<ResponseField name="type" type="String">
+  Message type identifier as configured in Customer.io.
+</ResponseField>
+
+<ResponseField name="opened" type="Bool">
+  Whether the current user has opened (read) this message.
+</ResponseField>
+
+<ResponseField name="priority" type="Int?">
+  Message display priority. Lower values indicate higher priority (e.g., `1` is higher than `100`). `nil` if no priority is set.
+</ResponseField>
+
+<ResponseField name="properties" type="[String: Any]">
+  Custom key-value properties attached to this message at send time.
+</ResponseField>
+
+---
+
+## Example: Building an inbox UI
+
+```swift
+import CioMessagingInApp
+
+class InboxViewController: UITableViewController, NotificationInboxChangeListener {
+    var messages: [InboxMessage] = []
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        MessagingInApp.shared.inbox.addChangeListener(self, topic: nil)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        MessagingInApp.shared.inbox.removeChangeListener(self)
+    }
+
+    // MARK: - NotificationInboxChangeListener
+
+    func onMessagesChanged(messages: [InboxMessage]) {
+        self.messages = messages
+        tableView.reloadData()
+    }
+
+    // MARK: - Actions
+
+    func userTappedMessage(_ message: InboxMessage) {
+        MessagingInApp.shared.inbox.markMessageOpened(message: message)
+        MessagingInApp.shared.inbox.trackMessageClicked(message: message, actionName: nil)
+    }
+
+    func userDeletedMessage(_ message: InboxMessage) {
+        MessagingInApp.shared.inbox.markMessageDeleted(message: message)
+    }
+}
+```

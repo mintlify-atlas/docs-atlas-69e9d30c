@@ -1,0 +1,267 @@
+---
+title: "MessagingPushConfigBuilder"
+description: "Builder class for constructing MessagingPushConfigOptions used to initialize the APN or FCM push module."
+---
+
+`MessagingPushConfigBuilder` uses a fluent builder pattern to configure the Customer.io push messaging module. Build the configuration once and pass it to `MessagingPushAPN.initialize(withConfig:)`, `MessagingPushFCM.initialize(withConfig:)`, or the equivalent extension initializers.
+
+## Initialization
+
+### App context
+
+Use the no-argument initializer when configuring the module inside your main app target. The `cdpApiKey` is not required here because it is already provided to `SDKConfigBuilder` during `CustomerIO.initialize(withConfig:)`.
+
+```swift
+public init()
+```
+
+```swift
+let config = MessagingPushConfigBuilder()
+    .autoTrackPushEvents(true)
+    .build()
+```
+
+### Extension context
+
+Use the `cdpApiKey:` initializer in a Notification Service Extension, where the Customer.io SDK is not fully initialized. The API key is required to track push delivery metrics from the extension.
+
+```swift
+@available(iOSApplicationExtension, introduced: 13.0)
+@available(visionOSApplicationExtension, introduced: 1.0)
+public init(cdpApiKey: String)
+```
+
+<ParamField path="cdpApiKey" type="String" required>
+  Your Customer.io Data Pipeline API key. Required only in extension targets.
+</ParamField>
+
+```swift
+let config = MessagingPushConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .region(.US)
+    .build()
+```
+
+---
+
+## autoFetchDeviceToken
+
+Enables automatic APN token fetching and registration without requiring custom AppDelegate code. When `true`, the SDK requests the device token on launch and registers it automatically.
+
+```swift
+func autoFetchDeviceToken(_ value: Bool) -> MessagingPushConfigBuilder
+```
+
+<ParamField path="value" type="Bool" default="true">
+  Set to `false` if your app manages token registration manually via `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`.
+</ParamField>
+
+```swift
+builder.autoFetchDeviceToken(false)
+```
+
+---
+
+## autoTrackPushEvents
+
+Enables automatic tracking of `opened` and `delivered` metrics for push notifications sent by Customer.io.
+
+```swift
+func autoTrackPushEvents(_ value: Bool) -> MessagingPushConfigBuilder
+```
+
+<ParamField path="value" type="Bool" default="true">
+  Set to `false` to disable automatic push metric tracking. You can then call `trackMetric(deliveryID:event:deviceToken:)` manually.
+</ParamField>
+
+```swift
+builder.autoTrackPushEvents(true)
+```
+
+---
+
+## showPushAppInForeground
+
+Controls whether push notifications sent by Customer.io are displayed when the app is in the foreground.
+
+```swift
+func showPushAppInForeground(_ value: Bool) -> MessagingPushConfigBuilder
+```
+
+<ParamField path="value" type="Bool" default="true">
+  Set to `false` to suppress foreground push display. Notifications will still be delivered silently.
+</ParamField>
+
+```swift
+builder.showPushAppInForeground(false)
+```
+
+---
+
+## appGroupId
+
+Overrides the App Group identifier used to share push delivery metrics between the host app and the Notification Service Extension. Only set this when your App Group does not follow the default `group.{bundleId}.cio` naming convention.
+
+```swift
+func appGroupId(_ value: String) -> MessagingPushConfigBuilder
+```
+
+<ParamField path="appGroupId" type="String">
+  Your custom App Group identifier string. When not set, the SDK derives the identifier from the app bundle ID using the pattern `group.{bundleId}.cio`.
+</ParamField>
+
+```swift
+builder.appGroupId("group.com.example.myapp.custom")
+```
+
+---
+
+## region
+
+Sets the workspace region for the Notification Service Extension. This determines which Customer.io data center receives push metric events from the extension.
+
+```swift
+@available(iOSApplicationExtension, introduced: 13.0)
+@available(visionOSApplicationExtension, introduced: 1.0)
+func region(_ region: Region) -> MessagingPushConfigBuilder
+```
+
+<Note>
+  Only relevant in extension contexts. In the app context, the region is taken from `SDKConfigBuilder.region(_:)`.
+</Note>
+
+<ParamField path="region" type="Region" default="Region.US">
+  The workspace region. Use `.US` for the United States data center or `.EU` for the European Union data center.
+</ParamField>
+
+---
+
+## logLevel
+
+Sets the log verbosity for the Notification Service Extension. Only available in extension contexts.
+
+```swift
+@available(iOSApplicationExtension, introduced: 13.0)
+@available(visionOSApplicationExtension, introduced: 1.0)
+func logLevel(_ logLevel: CioLogLevel) -> MessagingPushConfigBuilder
+```
+
+<ParamField path="logLevel" type="CioLogLevel" default=".error">
+  One of `.none`, `.error`, `.info`, or `.debug`.
+</ParamField>
+
+---
+
+## build
+
+Finalizes the configuration and returns a `MessagingPushConfigOptions` value.
+
+```swift
+func build() -> MessagingPushConfigOptions
+```
+
+**Returns:** `MessagingPushConfigOptions` — the immutable configuration struct.
+
+---
+
+## MessagingPushConfigOptions
+
+The configuration struct produced by `build()`. All properties correspond to the builder methods above.
+
+```swift
+public struct MessagingPushConfigOptions {
+    public let logLevel: CioLogLevel
+    public let cdpApiKey: String
+    public let region: Region
+    public let autoFetchDeviceToken: Bool
+    public let autoTrackPushEvents: Bool
+    public let showPushAppInForeground: Bool
+    public let appGroupId: String?
+}
+```
+
+<ResponseField name="logLevel" type="CioLogLevel">
+  Log verbosity level. Default: `.error`.
+</ResponseField>
+
+<ResponseField name="cdpApiKey" type="String">
+  CDP API key. Required only in extension contexts; empty string in app contexts.
+</ResponseField>
+
+<ResponseField name="region" type="Region">
+  Workspace region for metric routing. Default: `.US`.
+</ResponseField>
+
+<ResponseField name="autoFetchDeviceToken" type="Bool">
+  Whether the SDK automatically fetches and registers the device token. Default: `true`.
+</ResponseField>
+
+<ResponseField name="autoTrackPushEvents" type="Bool">
+  Whether push open and delivered metrics are tracked automatically. Default: `true`.
+</ResponseField>
+
+<ResponseField name="showPushAppInForeground" type="Bool">
+  Whether notifications are shown when the app is in the foreground. Default: `true`.
+</ResponseField>
+
+<ResponseField name="appGroupId" type="String?">
+  Custom App Group identifier for shared metric storage. Default: `nil` (derived from bundle ID).
+</ResponseField>
+
+---
+
+## Complete examples
+
+### App context (APN)
+
+```swift
+// AppDelegate.swift
+import CioDataPipelines
+import CioMessagingPushAPN
+
+func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+) -> Bool {
+    let sdkConfig = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+        .region(.US)
+        .build()
+    CustomerIO.initialize(withConfig: sdkConfig)
+
+    let pushConfig = MessagingPushConfigBuilder()
+        .autoFetchDeviceToken(true)
+        .autoTrackPushEvents(true)
+        .showPushAppInForeground(true)
+        .build()
+    MessagingPushAPN.initialize(withConfig: pushConfig)
+
+    return true
+}
+```
+
+### Notification Service Extension
+
+```swift
+// NotificationService.swift
+import CioMessagingPushAPN
+
+class NotificationService: UNNotificationServiceExtension {
+    let messagingPush = MessagingPushAPN()
+
+    override func didReceive(
+        _ request: UNNotificationRequest,
+        withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+    ) {
+        let config = MessagingPushConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .region(.US)
+            .logLevel(.error)
+            .build()
+        MessagingPushAPN.initializeForExtension(withConfig: config)
+
+        messagingPush.didReceive(request, withContentHandler: contentHandler)
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        messagingPush.serviceExtensionTimeWillExpire()
+    }
+}
+```

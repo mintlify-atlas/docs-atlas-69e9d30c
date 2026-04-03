@@ -1,0 +1,91 @@
+---
+title: "Screen views"
+description: "Track which screens users visit, either manually or automatically for UIKit apps."
+---
+
+Screen view events let you understand navigation patterns and trigger campaigns based on the screens users visit.
+
+<Tabs>
+  <Tab title="Manual tracking">
+    Call `screen(title:properties:)` anywhere in your app to record that the user viewed a screen. This works for both UIKit and SwiftUI apps.
+
+    ```swift
+    CustomerIO.shared.screen(
+        title: "ProductDetail",
+        properties: [
+            "product_id": "prod-456",
+            "category": "electronics"
+        ]
+    )
+    ```
+
+    The `properties` parameter is optional.
+
+    ```swift
+    CustomerIO.shared.screen(title: "Settings")
+    ```
+
+    You can also provide a `category` alongside the title using the extended signature:
+
+    ```swift
+    CustomerIO.shared.screen(title: "Checkout", category: "purchase")
+    ```
+
+    <Tip>
+      Call `screen` in `viewDidAppear` (UIKit) or `onAppear` (SwiftUI) to match when the user actually sees the screen.
+    </Tip>
+  </Tab>
+  <Tab title="Automatic tracking (UIKit)">
+    For UIKit apps, you can enable automatic screen view tracking in your SDK configuration. The SDK swizzles `viewDidAppear` and `viewDidDisappear` to detect screen transitions without any per-screen code.
+
+    ```swift
+    let config = SDKConfigBuilder(cdpApiKey: "your-cdp-api-key")
+        .autoTrackUIKitScreenViews(enabled: true)
+        .build()
+
+    CustomerIO.initialize(withConfig: config)
+    ```
+
+    The SDK derives the screen name from the view controller's class name, stripping the `ViewController` suffix. For example, `ProductDetailViewController` becomes `"ProductDetail"`.
+
+    <Note>
+      Automatic screen tracking is only available for UIKit apps. SwiftUI does not support automatic detection—use manual `screen` calls instead.
+    </Note>
+
+    ### Filter which screens are tracked
+
+    By default, the SDK filters out view controllers from Apple's own frameworks (`com.apple.*` bundle prefix) and tracks everything else. Provide a `filterAutoScreenViewEvents` closure to override this behavior.
+
+    Return `true` to track a screen, `false` to skip it.
+
+    ```swift
+    let config = SDKConfigBuilder(cdpApiKey: "your-cdp-api-key")
+        .autoTrackUIKitScreenViews(
+            enabled: true,
+            filterAutoScreenViewEvents: { viewController in
+                // Skip view controllers that aren't relevant to your app
+                !(viewController is UIAlertController)
+            }
+        )
+        .build()
+    ```
+
+    ### Customize the event body
+
+    Use `autoScreenViewBody` to add custom properties to every automatically tracked screen event. The closure is called each time an event is sent.
+
+    ```swift
+    let config = SDKConfigBuilder(cdpApiKey: "your-cdp-api-key")
+        .autoTrackUIKitScreenViews(
+            enabled: true,
+            autoScreenViewBody: {
+                [
+                    "app_section": "main",
+                    "build": Bundle.main.buildNumber ?? "unknown"
+                ]
+            }
+        )
+        .build()
+    ```
+  </Tab>
+</Tabs>

@@ -1,0 +1,358 @@
+---
+title: "CustomerIO"
+description: "The main entry point for the Customer.io iOS SDK. Use this class to identify users, track events, and manage push device tokens."
+---
+
+`CustomerIO` is a singleton class that acts as the top-level facade for the SDK. Initialize it once on app launch, then use `CustomerIO.shared` throughout your app.
+
+## initialize
+
+Initializes the shared `CustomerIO` instance. Call this in `application(_:didFinishLaunchingWithOptions:)` before using any SDK features.
+
+```swift
+CustomerIO.initialize(withConfig: SDKConfigBuilderResult)
+```
+
+<Note>
+  This method is unavailable in app extensions. Use module-specific initializers (e.g., `MessagingPushAPN.initializeForExtension(withConfig:)`) in extension targets.
+</Note>
+
+<ParamField path="config" type="SDKConfigBuilderResult" required>
+  The configuration result produced by `SDKConfigBuilder.build()`. Contains your CDP API key, region, log level, and all optional settings.
+</ParamField>
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .region(.US)
+    .logLevel(.debug)
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+---
+
+## shared
+
+The singleton instance of `CustomerIO`. Use this to call all instance methods after initialization.
+
+```swift
+static var shared: CustomerIO { get }
+```
+
+```swift
+CustomerIO.shared.identify(userId: "user_123")
+```
+
+---
+
+## version
+
+The current version string of the Customer.io iOS SDK.
+
+```swift
+static var version: String { get }
+```
+
+```swift
+print(CustomerIO.version) // e.g. "4.0.0"
+```
+
+---
+
+## identify
+
+Identifies a customer profile. Associates all subsequent SDK calls with the provided user ID.
+
+```swift
+func identify(userId: String, traits: [String: Any]? = nil)
+```
+
+<Note>
+  You can only identify one profile at a time. Calling `identify` again replaces the previously identified profile. You do not need to call `clearIdentify` first.
+</Note>
+
+<ParamField path="userId" type="String" required>
+  A stable, unique identifier for the user—such as a database ID or UUID. Avoid using email addresses unless they are your primary key and will not change.
+</ParamField>
+
+<ParamField path="traits" type="[String: Any]">
+  Optional dictionary of profile attributes to set or update. This merges into the existing profile; it does not replace all attributes.
+</ParamField>
+
+```swift
+CustomerIO.shared.identify(
+    userId: "user_123",
+    traits: [
+        "email": "ali@example.com",
+        "name": "Ali Smith",
+        "plan": "pro"
+    ]
+)
+```
+
+---
+
+## clearIdentify
+
+Stops associating future SDK calls with the currently identified profile. Subsequent events are tracked anonymously.
+
+```swift
+func clearIdentify()
+```
+
+```swift
+CustomerIO.shared.clearIdentify()
+```
+
+<Note>
+  If you are immediately identifying a new user (e.g., one account signing out and another signing in), you can skip `clearIdentify` and call `identify` with the new user ID directly.
+</Note>
+
+---
+
+## track
+
+Tracks a named event and optionally attaches properties to it.
+
+```swift
+func track(name: String, properties: [String: Any]? = nil)
+```
+
+<ParamField path="name" type="String" required>
+  The name of the event. Use a consistent naming scheme across your app (e.g., `"purchase_completed"`, `"button_tapped"`).
+</ParamField>
+
+<ParamField path="properties" type="[String: Any]">
+  Optional dictionary of event properties. Values must be JSON-serializable types.
+</ParamField>
+
+```swift
+CustomerIO.shared.track(
+    name: "purchase_completed",
+    properties: [
+        "order_id": "ORD-001",
+        "total": 59.99,
+        "currency": "USD"
+    ]
+)
+```
+
+---
+
+## screen
+
+Tracks a screen view event for the named screen.
+
+```swift
+func screen(title: String, properties: [String: Any]? = nil)
+```
+
+<ParamField path="title" type="String" required>
+  The name of the screen currently visible to the user (e.g., `"Home"`, `"Product Detail"`).
+</ParamField>
+
+<ParamField path="properties" type="[String: Any]">
+  Optional dictionary of additional properties associated with the screen view.
+</ParamField>
+
+```swift
+CustomerIO.shared.screen(
+    title: "Product Detail",
+    properties: ["product_id": "SKU-42"]
+)
+```
+
+---
+
+## registerDeviceToken
+
+Registers a push notification device token with Customer.io, associating it with the currently identified profile.
+
+```swift
+func registerDeviceToken(_ deviceToken: String)
+```
+
+<ParamField path="deviceToken" type="String" required>
+  The device token as a hex string. If you are using the APN module, convert the raw `Data` token using `String(apnDeviceToken:)`.
+</ParamField>
+
+```swift
+CustomerIO.shared.registerDeviceToken("abc123devicetoken")
+```
+
+---
+
+## deleteDeviceToken
+
+Deletes the currently registered push device token from Customer.io.
+
+```swift
+func deleteDeviceToken()
+```
+
+```swift
+CustomerIO.shared.deleteDeviceToken()
+```
+
+---
+
+## registeredDeviceToken
+
+The currently registered push device token, or `nil` if no token is registered.
+
+```swift
+var registeredDeviceToken: String? { get }
+```
+
+```swift
+if let token = CustomerIO.shared.registeredDeviceToken {
+    print("Current token: \(token)")
+}
+```
+
+---
+
+## setDeviceAttributes
+
+Sets custom attributes on the registered device, in addition to the device attributes the SDK tracks automatically (OS version, model, app version, etc.).
+
+```swift
+func setDeviceAttributes(_ attributes: [String: Any])
+```
+
+<ParamField path="attributes" type="[String: Any]" required>
+  Dictionary of custom key-value pairs to attach to the device. Values must be JSON-serializable.
+</ParamField>
+
+```swift
+CustomerIO.shared.setDeviceAttributes([
+    "environment": "production",
+    "feature_flags": ["new_checkout": true]
+])
+```
+
+---
+
+## setProfileAttributes
+
+Updates attributes on the currently identified profile without re-calling `identify`.
+
+```swift
+func setProfileAttributes(_ attributes: [String: Any])
+```
+
+<ParamField path="attributes" type="[String: Any]" required>
+  Dictionary of profile attributes to set. This merges into the existing profile; existing attributes not present in the dictionary are left unchanged.
+</ParamField>
+
+```swift
+CustomerIO.shared.setProfileAttributes([
+    "subscription_status": "active",
+    "last_login": "2024-06-01"
+])
+```
+
+---
+
+## trackMetric
+
+Tracks a push notification delivery metric (delivered, opened, or converted).
+
+```swift
+func trackMetric(deliveryID: String, event: Metric, deviceToken: String)
+```
+
+<ParamField path="deliveryID" type="String" required>
+  The delivery ID from the push notification payload.
+</ParamField>
+
+<ParamField path="event" type="Metric" required>
+  The metric event to track. One of `.delivered`, `.opened`, or `.converted`.
+</ParamField>
+
+<ParamField path="deviceToken" type="String" required>
+  The device token associated with the push notification.
+</ParamField>
+
+```swift
+CustomerIO.shared.trackMetric(
+    deliveryID: "delivery_abc123",
+    event: .opened,
+    deviceToken: "device_token_string"
+)
+```
+
+### Metric
+
+`Metric` is an enum representing push notification event types.
+
+```swift
+public enum Metric: String, Codable, Sendable {
+    case delivered
+    case opened
+    case converted
+}
+```
+
+---
+
+## flush
+
+Immediately flushes all queued events to the Customer.io servers. Useful during development or testing to confirm events are sent without waiting for the batch threshold.
+
+```swift
+func flush(completion: (() -> Void)? = nil)
+```
+
+<ParamField path="completion" type="(() -> Void)?">
+  Optional callback invoked when the flush completes.
+</ParamField>
+
+```swift
+CustomerIO.shared.flush()
+```
+
+---
+
+## reset
+
+Resets the SDK to a clean state — clears the identified user, anonymous ID, traits, and all queued data. Equivalent to a full sign-out that also removes any pending events.
+
+```swift
+func reset()
+```
+
+```swift
+CustomerIO.shared.reset()
+```
+
+---
+
+## anonymousId
+
+The anonymous ID currently in use by the SDK. Automatically generated and persisted across app launches.
+
+```swift
+var anonymousId: String { get }
+```
+
+```swift
+print(CustomerIO.shared.anonymousId)
+```
+
+---
+
+## userId
+
+The user ID from the most recent `identify` call, or `nil` if no user is identified.
+
+```swift
+var userId: String? { get }
+```
+
+```swift
+if let userId = CustomerIO.shared.userId {
+    print("Identified as: \(userId)")
+}
+```

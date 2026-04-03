@@ -1,0 +1,56 @@
+---
+title: "Track events"
+description: "Send custom events to trigger campaigns and populate analytics in Customer.io."
+---
+
+Events record actions your users take in your app. You can use events to trigger campaigns, build segments, and analyze behavior in Customer.io.
+
+## Track a custom event
+
+Call `track(name:properties:)` with an event name and an optional dictionary of properties.
+
+```swift
+CustomerIO.shared.track(
+    name: "order_placed",
+    properties: [
+        "order_id": "ORD-9921",
+        "total": 59.99,
+        "currency": "USD",
+        "item_count": 3
+    ]
+)
+```
+
+The `properties` parameter is optional. Call `track` with just a name for events that don't carry additional data.
+
+```swift
+CustomerIO.shared.track(name: "checkout_started")
+```
+
+<Tip>
+  Use snake_case for event names and keep them concise and descriptive—for example, `video_played`, `form_submitted`, or `subscription_renewed`. Consistent naming makes it easier to build segments and campaigns.
+</Tip>
+
+## Track push notification metrics
+
+Use `trackMetric(deliveryID:event:deviceToken:)` to report delivery and engagement metrics for push notifications back to Customer.io. This powers delivery analytics and conversion tracking in your workspace.
+
+```swift
+CustomerIO.shared.trackMetric(
+    deliveryID: "delivery-abc123",
+    event: .opened,
+    deviceToken: "device-token-string"
+)
+```
+
+The `event` parameter accepts one of the values from the `Metric` enum:
+
+| Value | Description |
+| --- | --- |
+| `.delivered` | The notification was delivered to the device |
+| `.opened` | The user opened the notification |
+| `.converted` | The user completed the associated conversion goal |
+
+<Note>
+  You typically don't need to call `trackMetric` manually. The Messaging Push module handles push metric tracking automatically when you use the Customer.io push handler. Call this method directly only if you're building a custom push handling flow.
+</Note>

@@ -1,0 +1,66 @@
+---
+title: "Push notifications overview"
+description: "Send push notifications to your iOS app using APNs or FCM, with automatic device token registration and delivery tracking."
+---
+
+The Customer.io iOS SDK supports push notifications through two providers: Apple Push Notification service (APNs) and Firebase Cloud Messaging (FCM). Both providers share the same underlying `MessagingPush` module, so features like delivery tracking, foreground display control, and rich push work identically regardless of which you choose.
+
+## Choose a provider
+
+<CardGroup cols={2}>
+  <Card title="APNs" icon="apple" href="/push/apn-setup">
+    Use Apple Push Notification service directly. Best for apps that don't already use Firebase.
+  </Card>
+  <Card title="FCM" icon="fire" href="/push/fcm-setup">
+    Use Firebase Cloud Messaging. Required if your app already integrates Firebase or needs cross-platform push.
+  </Card>
+</CardGroup>
+
+## Packages
+
+Install the package for your chosen provider. You do not need to install both.
+
+| Provider | Swift Package | CocoaPod |
+|----------|--------------|----------|
+| APNs | `CioMessagingPushAPN` | `CustomerIOMessagingPushAPN` |
+| FCM | `CioMessagingPushFCM` | `CustomerIOMessagingPushFCM` |
+
+Each provider package re-exports everything from `CioMessagingPush`, so you only need one import in your app code.
+
+## What the SDK handles automatically
+
+When you initialize the push module, the SDK takes care of several things by default:
+
+**Device token registration** — With `autoFetchDeviceToken` enabled (the default), the SDK swizzles the AppDelegate to intercept the device token as soon as iOS provides it, then registers it with Customer.io without any additional code.
+
+**Opened and delivered metrics** — With `autoTrackPushEvents` enabled (the default), the SDK automatically records `opened` and `delivered` events for push notifications sent by Customer.io. No additional tracking code is required.
+
+**Foreground push display** — With `showPushAppInForeground` enabled (the default), push notifications are shown as banners even when your app is in the foreground.
+
+## Configuration options
+
+Use `MessagingPushConfigBuilder` to customize behavior when initializing the module.
+
+```swift
+let config = MessagingPushConfigBuilder()
+    .autoFetchDeviceToken(true)      // default: true
+    .autoTrackPushEvents(true)       // default: true
+    .showPushAppInForeground(true)   // default: true
+    .appGroupId("group.com.example.app.cio") // optional, see below
+    .build()
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `autoFetchDeviceToken` | `Bool` | `true` | Automatically registers the device token with Customer.io when iOS provides it. Disable if you register tokens manually. |
+| `autoTrackPushEvents` | `Bool` | `true` | Automatically tracks `opened` and `delivered` metrics for Customer.io push notifications. |
+| `showPushAppInForeground` | `Bool` | `true` | Displays push notifications when the app is in the foreground. |
+| `appGroupId` | `String?` | `nil` | App Group identifier for sharing delivery metrics between the main app and the Notification Service Extension. When not set, the SDK infers `group.{bundleId}.cio`. |
+
+<Note>
+The `MessagingPushConfigBuilder(cdpApiKey:)` initializer is only available in the Notification Service Extension target. In the main app, use the no-argument `MessagingPushConfigBuilder()` initializer — the CDP API key is inherited from the Customer.io SDK initialization.
+</Note>
+
+## Rich push
+
+To display images in push notifications, you need a Notification Service Extension. See [Rich push notifications](/push/rich-push) and [Notification Service Extension](/push/notification-service-extension) for setup instructions.

@@ -1,0 +1,63 @@
+---
+title: "Identify users"
+description: "Associate SDK calls with a customer profile in Customer.io."
+---
+
+Identifying a user tells the SDK which customer profile to associate with all subsequent calls—events, device tokens, screen views, and attribute updates. Until you identify a user, activity is tracked anonymously.
+
+<Note>
+  You can only have one identified profile at a time. Calling `identify` again replaces the previously identified profile. You don't need to call `clearIdentify` first.
+</Note>
+
+## Identify a customer
+
+Call `identify(userId:traits:)` with a stable identifier and any traits you want to set on the profile.
+
+```swift
+CustomerIO.shared.identify(
+    userId: "user_123",
+    traits: [
+        "email": "ali@example.com",
+        "name": "Ali Smith",
+        "plan": "pro"
+    ]
+)
+```
+
+The `traits` parameter is optional. You can call `identify` with just a `userId` to create or look up a profile without updating any attributes.
+
+```swift
+CustomerIO.shared.identify(userId: "user_123")
+```
+
+<Note>
+  Use a stable, internal identifier for `userId`—such as a database ID or UUID. Avoid using an email address unless it's your primary key and won't change. Changing a user's identifier creates a new profile rather than updating the existing one.
+</Note>
+
+## Update profile attributes
+
+To update attributes on the currently identified profile without re-identifying the user, call `setProfileAttributes(_:)`.
+
+```swift
+CustomerIO.shared.setProfileAttributes([
+    "last_seen_at": "2024-01-15",
+    "subscription_status": "active",
+    "preferred_language": "en"
+])
+```
+
+This merges the provided dictionary into the existing profile—it does not replace all attributes.
+
+## Sign out a user
+
+When a user signs out, call `clearIdentify()` to stop associating future SDK calls with that profile.
+
+```swift
+CustomerIO.shared.clearIdentify()
+```
+
+<Note>
+  If you plan to immediately identify a new user (for example, one account signing out and another signing in), you can skip `clearIdentify` and call `identify` directly with the new user's ID.
+</Note>
+
+After `clearIdentify`, events are tracked anonymously until the next `identify` call.

@@ -1,0 +1,64 @@
+---
+title: "Location enrichment"
+description: "Attach device location to customer profiles using the Customer.io Location module."
+---
+
+The Location module sends device coordinates to Customer.io so you can use location data in segments and campaigns. It requires the `Location` package (SPM) or `CustomerIOLocation` pod.
+
+<Warning>
+The SDK does not request location permission. Your app must request `WhenInUse` or `AlwaysAndWhenInUse` authorization before calling any location APIs.
+</Warning>
+
+## Setup
+
+Register the module during SDK initialization using `addModule(_:)`:
+
+```swift
+import CioDataPipelines
+import CioLocation
+
+let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+    .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+<Note>
+`CustomerIO.initialize(withConfig:)` must be called on the main thread. The Location module initializes on the main thread as well — calling it from a background thread logs an error and skips initialization.
+</Note>
+
+## Tracking modes
+
+| Mode | Behavior |
+|:-----|:---------|
+| `.off` | Tracking disabled. All location APIs are no-ops. |
+| `.manual` | Your app calls the APIs when it has a location to send. No automatic requests. |
+| `.onAppStart` | SDK requests location once per app launch when the app becomes active (if permission is granted). |
+
+## Sending location
+
+Access the Location API via `CustomerIO.location` after initialization.
+
+**Let the SDK request location automatically (`.onAppStart` mode):**
+
+```swift
+// No extra code needed — the SDK requests location when the app becomes active.
+```
+
+**Pass location from your existing CLLocationManager (`.manual` mode):**
+
+```swift
+func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    guard let location = locations.last else { return }
+    CustomerIO.location.setLastKnownLocation(location)
+}
+```
+
+**Trigger a one-shot location request manually:**
+
+```swift
+CustomerIO.location.requestLocationUpdate()
+```
+
+See [Location configuration](/location/configuration) for full details on each mode.

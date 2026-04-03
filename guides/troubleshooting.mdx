@@ -1,0 +1,227 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common issues when integrating the Customer.io iOS SDK."
+---
+
+## Enable debug logging
+
+The first step for any integration issue is to enable verbose logging so you can see exactly what the SDK is doing.
+
+```swift
+let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+    .logLevel(.debug)
+    .build()
+
+CustomerIO.initialize(withConfig: config)
+```
+
+`CioLogLevel` values from least to most verbose:
+
+| Level | Description |
+| :-- | :-- |
+| `.none` | No output |
+| `.error` | Errors only (default) |
+| `.info` | General lifecycle events |
+| `.debug` | All SDK activity |
+
+<Tip>
+  Only use `.debug` during development or when reproducing a bug. Switch back to `.error` before releasing to the App Store to avoid leaking sensitive data in device logs.
+</Tip>
+
+Logs appear in the **Xcode debug console** (the output pane at the bottom of Xcode). Filter by `[CIO]` to isolate SDK messages.
+
+---
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="SDK methods do nothing / 'SDK not initialized' warnings in logs">
+    **Cause:** You are calling `CustomerIO.shared.*` before `CustomerIO.initialize(withConfig:)` has returned.
+
+    The SDK is not thread-safe before initialization. Calling any SDK method on a background thread before initialization completes on the main thread will silently drop the call.
+
+    **Solution:** Initialize the SDK as early as possible on the **main thread**, typically in `application(_:didFinishLaunchingWithOptions:)` or at the top of your SwiftUI `App.init()`:
+
+    ```swift
+    // AppDelegate.swift
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+    ) -> Bool {
+        let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .logLevel(.debug)
+            .build()
+        CustomerIO.initialize(withConfig: config)
+        return true
+    }
+    ```
+
+    ```swift
+    // SwiftUI App
+    @main
+    struct MyApp: App {
+        init() {
+            let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key").build()
+            CustomerIO.initialize(withConfig: config)
+        }
+        var body: some Scene { WindowGroup { ContentView() } }
+    }
+    ```
+
+    <Tip>
+      With debug logging enabled you will see a `CIO SDK initialized` log line when initialization is successful. If you do not see this line, initialization never ran.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Push notifications not received on device">
+    **Cause:** Several issues can prevent push notifications from being delivered: an incorrect APNs configuration, a missing device token, or the device not being identified.
+
+    **Solution — work through this checklist:**
+
+    <Steps>
+      <Step title="Verify APNs capability is enabled">
+        In Xcode, open your target's **Signing & Capabilities** tab and confirm that the **Push Notifications** capability is present. If it is missing, click **+ Capability** and add it.
+      </Step>
+      <Step title="Confirm the device token is registered">
+        Ensure your `AppDelegate` (or equivalent) passes the device token to the SDK:
+
+        ```swift
+        func application(
+            _ application: UIApplication,
+            didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+        ) {
+            CustomerIO.shared.registerDeviceToken(deviceToken)
+        }
+
+        func application(
+            _ application: UIApplication,
+            didFailToRegisterForRemoteNotificationsWithError error: Error
+        ) {
+            // Log or handle registration failure
+            print("APNs registration failed: \(error)")
+        }
+        ```
+      </Step>
+      <Step title="Identify the user before sending a push">
+        The SDK associates push tokens with an identified profile. Call `identify` before expecting push delivery:
+
+        ```swift
+        CustomerIO.shared.identify(userId: "user@example.com")
+        ```
+      </Step>
+      <Step title="Check APNs certificate in Customer.io">
+        Confirm that a valid APNs key (`.p8`) or certificate (`.p12`) has been uploaded to your Customer.io workspace under **Settings → Notification channels → Push**.
+      </Step>
+      <Step title="Test on a physical device">
+        APNs does not function on the iOS Simulator. Always test push notifications on a real device.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="In-app messages not showing">
+    **Cause:** In-app messaging requires the `MessagingInApp` module to be explicitly initialized, and a user must be identified before messages can be targeted.
+
+    **Solution:**
+
+    <Steps>
+      <Step title="Initialize MessagingInApp">
+        Call `MessagingInApp.initialize(eventListener:)` after `CustomerIO.initialize(withConfig:)`:
+
+        ```swift
+        import CioMessagingInApp
+
+        CustomerIO.initialize(withConfig: config)
+        MessagingInApp.initialize(eventListener: self) // or nil if no listener needed
+        ```
+      </Step>
+      <Step title="Identify the user">
+        In-app messages are targeted to identified profiles. Make sure you have called `identify` with the correct user ID:
+
+        ```swift
+        CustomerIO.shared.identify(userId: "user@example.com")
+        ```
+      </Step>
+      <Step title="Verify page rules">
+        If a message has page-rule conditions, they are evaluated against screen view events. Ensure you are tracking the correct screen names, either via `autoTrackUIKitScreenViews` or manual `CustomerIO.shared.screen(title:properties:)` calls.
+      </Step>
+    </Steps>
+
+    <Warning>
+      `MessagingInApp` is **not supported on visionOS**. See the [visionOS guide](/guides/visionos) for details.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Events not appearing in Data Pipelines">
+    **Cause:** Events are batched in memory and flushed to the server based on `flushAt` (event count) and `flushInterval` (elapsed time). If neither threshold is reached, or if there is no network connectivity, events will not appear immediately.
+
+    **Solution:**
+
+    <Steps>
+      <Step title="Check flushAt and flushInterval">
+        The defaults are `flushAt(20)` and `flushInterval(30)`. During testing you can lower these or call `flush()` manually:
+
+        ```swift
+        // Manually flush all queued events immediately
+        CustomerIO.shared.flush()
+        ```
+      </Step>
+      <Step title="Confirm network connectivity">
+        The SDK requires an active internet connection to deliver events. Verify that the simulator or device has internet access and that no firewall or VPN is blocking `cdp.customer.io`.
+      </Step>
+      <Step title="Check for initialization errors">
+        Enable `.debug` logging and look for any error messages during SDK initialization. A wrong API key will cause all uploads to be rejected with a 401 response.
+      </Step>
+      <Step title="Verify the event appears in logs">
+        With `.debug` logging enabled, you should see a log entry each time an event is enqueued and again when the batch is uploaded. If you see enqueue logs but no upload logs, the flush threshold has not been reached yet.
+      </Step>
+    </Steps>
+
+    <Tip>
+      During development, configure a low `flushAt` value (e.g., `1`) and call `CustomerIO.shared.flush()` after each action to see events in real time in the **Data Pipelines → Sources → Data In** dashboard.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Location not being tracked">
+    **Cause:** Location tracking requires both explicit user permission and the `LocationModule` to be registered with the SDK via `addModule(_:)`.
+
+    **Solution:**
+
+    <Steps>
+      <Step title="Add the Location module">
+        Register `LocationModule` in your `SDKConfigBuilder` before calling `build()`:
+
+        ```swift
+        import CioLocation
+
+        let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+            .build()
+
+        CustomerIO.initialize(withConfig: config)
+        ```
+      </Step>
+      <Step title="Request location permission">
+        The SDK does not request location permission on your behalf. You must request the appropriate authorization before location updates can be collected:
+
+        ```swift
+        import CoreLocation
+
+        let locationManager = CLLocationManager()
+        locationManager.requestWhenInUseAuthorization()
+        // or requestAlwaysAuthorization() for background tracking
+        ```
+      </Step>
+      <Step title="Add NSLocationWhenInUseUsageDescription to Info.plist">
+        iOS requires a purpose string in `Info.plist` for location access. If the key is missing, the permission prompt will not appear and location will not be available:
+
+        ```xml
+        <key>NSLocationWhenInUseUsageDescription</key>
+        <string>We use your location to personalize your experience.</string>
+        ```
+      </Step>
+      <Step title="Verify in logs">
+        With `.debug` logging, you should see location-related log entries from the Location module once permission is granted and the module has initialized.
+      </Step>
+    </Steps>
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,349 @@
+---
+title: "SDKConfigBuilder"
+description: "Builder class for constructing the SDK configuration passed to CustomerIO.initialize(withConfig:)."
+---
+
+`SDKConfigBuilder` uses a fluent builder pattern to configure the Customer.io SDK before initialization. Chain method calls and then call `build()` to produce an `SDKConfigBuilderResult` that you pass to `CustomerIO.initialize(withConfig:)`.
+
+## Initialization
+
+```swift
+public init(cdpApiKey: String)
+```
+
+<ParamField path="cdpApiKey" type="String" required>
+  Your Customer.io Data Pipeline (CDP) API key. Find this in the **Settings → API Credentials** section of your Customer.io workspace.
+</ParamField>
+
+```swift
+let builder = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+```
+
+---
+
+## region
+
+Specifies the workspace region so requests are routed to the correct data center. Setting this overrides the default `apiHost` and `cdnHost` values; if you also call `apiHost(_:)` or `cdnHost(_:)` explicitly, those values take precedence.
+
+```swift
+func region(_ region: Region) -> SDKConfigBuilder
+```
+
+<ParamField path="region" type="Region" default="Region.US">
+  The workspace region. Use `.US` for the United States data center or `.EU` for the European Union data center.
+</ParamField>
+
+```swift
+builder.region(.EU)
+```
+
+### Region
+
+```swift
+public enum Region: String, Equatable {
+    case US  // United States data center
+    case EU  // European Union data center
+}
+```
+
+---
+
+## logLevel
+
+Controls the verbosity of SDK log output. Use `.debug` while integrating and switch to `.error` (the default) for production builds.
+
+```swift
+func logLevel(_ logLevel: CioLogLevel) -> SDKConfigBuilder
+```
+
+<ParamField path="logLevel" type="CioLogLevel" default=".error">
+  The minimum severity level for log messages. One of `.none`, `.error`, `.info`, or `.debug`.
+</ParamField>
+
+```swift
+builder.logLevel(.debug)
+```
+
+### CioLogLevel
+
+```swift
+public enum CioLogLevel: String, CaseIterable {
+    case none    // No logs
+    case error   // Errors only (default)
+    case info    // SDK lifecycle events
+    case debug   // All messages (most verbose)
+}
+```
+
+---
+
+## apiHost
+
+Overrides the API host URL. Only set this when directed to by Customer.io support or when using a custom proxy.
+
+```swift
+func apiHost(_ apiHost: String) -> SDKConfigBuilder
+```
+
+<ParamField path="apiHost" type="String">
+  Custom API host URL string. Overrides the region-derived default.
+</ParamField>
+
+---
+
+## cdnHost
+
+Overrides the CDN host URL for fetching in-app message content.
+
+```swift
+func cdnHost(_ cdnHost: String) -> SDKConfigBuilder
+```
+
+<ParamField path="cdnHost" type="String">
+  Custom CDN host URL string. Overrides the region-derived default.
+</ParamField>
+
+---
+
+## flushAt
+
+Sets the number of events to accumulate before flushing them to the Customer.io servers.
+
+```swift
+func flushAt(_ flushAt: Int) -> SDKConfigBuilder
+```
+
+<ParamField path="flushAt" type="Int" default="20">
+  Number of queued events that triggers a flush. Lower values reduce latency; higher values reduce network requests.
+</ParamField>
+
+```swift
+builder.flushAt(30)
+```
+
+---
+
+## flushInterval
+
+Sets the maximum time interval (in seconds) between automatic event flushes.
+
+```swift
+func flushInterval(_ flushInterval: Seconds) -> SDKConfigBuilder
+```
+
+<ParamField path="flushInterval" type="Seconds" default="30">
+  Time interval in seconds between periodic flushes, regardless of the event count.
+</ParamField>
+
+```swift
+builder.flushInterval(60)
+```
+
+---
+
+## flushPolicies
+
+Replaces the default flush policies with a custom set. The default includes `CountBasedFlushPolicy` and `IntervalBasedFlushPolicy`.
+
+```swift
+func flushPolicies(_ policies: [FlushPolicy]) -> SDKConfigBuilder
+```
+
+<ParamField path="policies" type="[FlushPolicy]" default="[CountBasedFlushPolicy(), IntervalBasedFlushPolicy()]">
+  An array of `FlushPolicy` objects that control when the event queue is flushed.
+</ParamField>
+
+---
+
+## trackApplicationLifecycleEvents
+
+Enables or disables automatic tracking of application lifecycle events such as `Application Opened`, `Application Backgrounded`, and `Application Installed`.
+
+```swift
+func trackApplicationLifecycleEvents(_ track: Bool) -> SDKConfigBuilder
+```
+
+<ParamField path="track" type="Bool" default="true">
+  Set to `false` to disable automatic lifecycle event tracking.
+</ParamField>
+
+```swift
+builder.trackApplicationLifecycleEvents(false)
+```
+
+---
+
+## autoTrackDeviceAttributes
+
+Enables or disables automatic collection of device attributes such as OS version, device model, locale, and app version.
+
+```swift
+func autoTrackDeviceAttributes(_ autoTrack: Bool) -> SDKConfigBuilder
+```
+
+<ParamField path="autoTrack" type="Bool" default="true">
+  Set to `false` to disable automatic device attribute tracking.
+</ParamField>
+
+```swift
+builder.autoTrackDeviceAttributes(false)
+```
+
+---
+
+## autoTrackUIKitScreenViews
+
+Enables automatic screen view tracking for UIKit-based apps. When enabled, the SDK swizzles `UIViewController` presentation to emit a `screen` event each time a new view controller appears.
+
+```swift
+func autoTrackUIKitScreenViews(
+    enabled: Bool = true,
+    autoScreenViewBody: (() -> [String: Any])? = nil,
+    filterAutoScreenViewEvents: ((UIViewController) -> Bool)? = nil
+) -> SDKConfigBuilder
+```
+
+<Note>
+  This method is only available when `UIKit` can be imported. It is not available in extensions or on platforms where UIKit is absent.
+</Note>
+
+<ParamField path="enabled" type="Bool" default="true">
+  Set to `false` to disable automatic UIKit screen tracking without removing the method call.
+</ParamField>
+
+<ParamField path="autoScreenViewBody" type="(() -> [String: Any])?">
+  Optional closure that returns a custom property dictionary sent with every screen event. Called each time a screen view is tracked. Return a dictionary to override or supplement the SDK defaults.
+</ParamField>
+
+<ParamField path="filterAutoScreenViewEvents" type="((UIViewController) -> Bool)?">
+  Optional closure that receives each `UIViewController` about to be tracked. Return `true` to allow tracking, `false` to skip it. When `nil`, the SDK applies its own default filtering.
+</ParamField>
+
+```swift
+builder.autoTrackUIKitScreenViews(
+    enabled: true,
+    filterAutoScreenViewEvents: { viewController in
+        // Only track view controllers in your main module
+        return !(viewController is UINavigationController)
+    }
+)
+```
+
+---
+
+## screenViewUse
+
+Determines how the SDK handles screen view events in relation to destination plugins.
+
+```swift
+func screenViewUse(screenView: ScreenView) -> SDKConfigBuilder
+```
+
+<ParamField path="screenView" type="ScreenView" default=".all">
+  Controls which destinations receive screen events. Accepted values are `.all` or `.inApp`.
+</ParamField>
+
+---
+
+## migrationSiteId
+
+Provides the legacy site ID from Customer.io Journeys to migrate existing identified users and background queue data to the CDP pipeline.
+
+```swift
+func migrationSiteId(_ siteId: String) -> SDKConfigBuilder
+```
+
+<ParamField path="siteId" type="String">
+  The site ID from your previous Journeys SDK configuration.
+</ParamField>
+
+---
+
+## deepLinkCallback
+
+Registers a callback invoked when the SDK handles a deep link from a push notification. The callback receives the URL and returns a boolean indicating whether your app consumed it.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func deepLinkCallback(_ callback: @escaping DeepLinkCallback) -> SDKConfigBuilder
+```
+
+<Note>
+  This method is unavailable in app extensions.
+</Note>
+
+<ParamField path="callback" type="DeepLinkCallback" required>
+  A closure `(URL) -> Bool` called when a deep link URL is opened via a push notification. Return `true` if your app handled the URL.
+</ParamField>
+
+```swift
+builder.deepLinkCallback { url in
+    // Handle deep link
+    return MyRouter.open(url)
+}
+```
+
+---
+
+## addModule
+
+Registers an optional Customer.io module (e.g., `LocationModule`) to be initialized alongside the SDK during `CustomerIO.initialize(withConfig:)`.
+
+```swift
+func addModule(_ module: CustomerIOModule) -> SDKConfigBuilder
+```
+
+<ParamField path="module" type="CustomerIOModule" required>
+  An instance of a module conforming to `CustomerIOModule`. For example, `LocationModule(config: LocationConfig(mode: .onAppStart))`.
+</ParamField>
+
+```swift
+builder.addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+```
+
+---
+
+## build
+
+Finalizes the configuration and returns an `SDKConfigBuilderResult` ready to pass to `CustomerIO.initialize(withConfig:)`.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func build() -> SDKConfigBuilderResult
+```
+
+<Note>
+  This method is unavailable in app extensions.
+</Note>
+
+**Returns:** `SDKConfigBuilderResult` — an opaque value containing `SdkConfig`, `DataPipelineConfigOptions`, optional modules, and an optional deep link callback.
+
+---
+
+## Complete example
+
+```swift
+import CioDataPipelines
+
+@main
+struct MyApp: App {
+    init() {
+        let config = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .region(.US)
+            .logLevel(.error)
+            .flushAt(20)
+            .flushInterval(30)
+            .trackApplicationLifecycleEvents(true)
+            .autoTrackDeviceAttributes(true)
+            .autoTrackUIKitScreenViews(enabled: true)
+            .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+            .build()
+
+        CustomerIO.initialize(withConfig: config)
+    }
+
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
+```

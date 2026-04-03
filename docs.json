@@ -1,122 +1,114 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Customer.io iOS SDK",
+  "theme": "luma",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#0d343c",
+    "light": "#e0f8cd",
+    "dark": "#79998c"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/36e7d4eb-ad23-48b4-949d-3406736cbd90.jpg",
+  "logo": {
+    "light": "https://media.brand.dev/d1b2141a-50b4-4a1e-974e-6fa9f72abffa.svg",
+    "dark": "https://media.brand.dev/d1b2141a-50b4-4a1e-974e-6fa9f72abffa.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/customerio/customerio-ios"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/customerio/customerio-ios"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "getting-started/installation",
+              "getting-started/initialization",
+              "getting-started/migration"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core SDK",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "core/identify",
+              "core/track-events",
+              "core/screen-views",
+              "core/device-attributes"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Push Notifications",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "push/overview",
+              "push/apn-setup",
+              "push/fcm-setup",
+              "push/rich-push",
+              "push/notification-service-extension"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "In-App Messaging",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "in-app/overview",
+              "in-app/event-listeners",
+              "in-app/inbox"
+            ]
+          },
+          {
+            "group": "Location",
+            "pages": [
+              "location/overview",
+              "location/configuration"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/configuration",
+              "guides/visionos",
+              "guides/troubleshooting"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "CustomerIO",
             "pages": [
-              "api-reference/introduction"
+              "api/customerio",
+              "api/sdk-config-builder"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Push",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/messaging-push-apn",
+              "api/messaging-push-fcm",
+              "api/messaging-push-config"
+            ]
+          },
+          {
+            "group": "In-App & Location",
+            "pages": [
+              "api/messaging-in-app",
+              "api/notification-inbox",
+              "api/location-services"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

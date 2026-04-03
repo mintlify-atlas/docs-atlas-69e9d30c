@@ -1,0 +1,151 @@
+---
+title: "Rich push notifications"
+description: "Display images in push notifications sent by Customer.io using a Notification Service Extension."
+---
+
+Rich push lets Customer.io push notifications display images alongside the notification text. iOS renders these images as thumbnails in the notification banner and expanded view. Enabling rich push requires a Notification Service Extension target in your Xcode project, which the Customer.io SDK uses to download and attach images before the notification is displayed.
+
+## How it works
+
+When iOS delivers a push notification that includes a `mutable-content` flag, it routes the notification to your Notification Service Extension before showing it to the user. The extension has a limited window of time to modify the notification content. The Customer.io SDK uses this window to:
+
+1. Download the image URL embedded in the notification payload.
+2. Attach the image to the notification content.
+3. Record a `delivered` metric.
+
+If the extension runs out of time before the download completes, `serviceExtensionTimeWillExpire()` is called and the SDK shows the notification without the image.
+
+<Note>
+Rich push requires a Notification Service Extension target in your Xcode project. The extension runs in a separate process from your app and must be configured independently.
+</Note>
+
+## Setup
+
+<Steps>
+  <Step title="Add a Notification Service Extension target">
+    In Xcode, go to **File > New > Target** and select **Notification Service Extension**. Name it (for example, `NotificationServiceExtension`) and confirm the prompt to activate the new scheme.
+
+    For a detailed walkthrough of the Xcode target configuration, including entitlements and App Group setup, see [Notification Service Extension](/push/notification-service-extension).
+  </Step>
+
+  <Step title="Add the SDK to the extension target">
+    The extension target needs its own dependency on the Customer.io push package.
+
+    **Swift Package Manager** — in your project's package settings, add `CioMessagingPushAPN` (or `CioMessagingPushFCM`) to the extension target's **Frameworks and Libraries**.
+
+    **CocoaPods** — add a separate target block in your `Podfile`:
+
+    ```ruby
+    target 'NotificationServiceExtension' do
+      pod 'CustomerIOMessagingPushAPN'
+      # or: pod 'CustomerIOMessagingPushFCM'
+    end
+    ```
+  </Step>
+
+  <Step title="Implement NotificationService.swift">
+    Replace the generated `NotificationService.swift` content with the following. Initialize the SDK inside `didReceive(_:withContentHandler:)` because the extension starts a new process each time and has no persistent state from the main app.
+
+    <Tabs>
+      <Tab title="APNs">
+        ```swift
+        import CioMessagingPushAPN
+        import UserNotifications
+
+        class NotificationService: UNNotificationServiceExtension {
+            override func didReceive(
+                _ request: UNNotificationRequest,
+                withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+            ) {
+                MessagingPushAPN.initializeForExtension(
+                    withConfig: MessagingPushConfigBuilder(cdpApiKey: "your-cdp-api-key")
+                        .region(.US)
+                        .build()
+                )
+
+                MessagingPush.shared.didReceive(request, withContentHandler: contentHandler)
+            }
+
+            override func serviceExtensionTimeWillExpire() {
+                MessagingPush.shared.serviceExtensionTimeWillExpire()
+            }
+        }
+        ```
+      </Tab>
+      <Tab title="FCM">
+        ```swift
+        import CioMessagingPushFCM
+        import UserNotifications
+
+        class NotificationService: UNNotificationServiceExtension {
+            override func didReceive(
+                _ request: UNNotificationRequest,
+                withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+            ) {
+                MessagingPushFCM.initializeForExtension(
+                    withConfig: MessagingPushConfigBuilder(cdpApiKey: "your-cdp-api-key")
+                        .region(.US)
+                        .build()
+                )
+
+                MessagingPush.shared.didReceive(request, withContentHandler: contentHandler)
+            }
+
+            override func serviceExtensionTimeWillExpire() {
+                MessagingPush.shared.serviceExtensionTimeWillExpire()
+            }
+        }
+        ```
+      </Tab>
+    </Tabs>
+
+    Replace `"your-cdp-api-key"` with your Customer.io Data Pipeline API key. This is required in the extension because the extension runs as a separate process and cannot access the credentials passed to the main app.
+  </Step>
+
+  <Step title="Configure the region">
+    The `region(_:)` method sets where the SDK sends delivery metrics from the extension. Use the same region as your Customer.io workspace.
+
+    ```swift
+    MessagingPushConfigBuilder(cdpApiKey: "your-cdp-api-key")
+        .region(.US)   // or .EU
+        .build()
+    ```
+  </Step>
+
+  <Step title="Share delivery metrics with the main app (optional)">
+    By default, the SDK uses an App Group named `group.{bundleId}.cio` to share the `delivered` metric between the extension and the main app. If your App Group does not follow that naming convention, set `appGroupId` in both the main app and the extension configuration.
+
+    ```swift
+    // In the extension:
+    MessagingPushConfigBuilder(cdpApiKey: "your-cdp-api-key")
+        .region(.US)
+        .appGroupId("group.com.example.app.cio")
+        .build()
+
+    // In the main app:
+    MessagingPushConfigBuilder()
+        .appGroupId("group.com.example.app.cio")
+        .build()
+    ```
+
+    See [Notification Service Extension](/push/notification-service-extension) for instructions on creating the App Group entitlement in Xcode.
+  </Step>
+</Steps>
+
+## How `didReceive` and `serviceExtensionTimeWillExpire` work
+
+`MessagingPush.shared.didReceive(_:withContentHandler:)` returns a `Bool` indicating whether the notification was sent by Customer.io. If it returns `false`, the SDK does not call `contentHandler` — your extension is responsible for calling it.
+
+```swift
+let handled = MessagingPush.shared.didReceive(request, withContentHandler: contentHandler)
+if !handled {
+    // Not a Customer.io notification — display as-is
+    contentHandler(request.content)
+}
+```
+
+When iOS calls `serviceExtensionTimeWillExpire()`, the SDK stops any in-progress image download and delivers the notification with whatever content is available at that point.
+
+## Next steps
+
+- [Notification Service Extension](/push/notification-service-extension) — full Xcode setup guide including App Group configuration

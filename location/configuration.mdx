@@ -1,0 +1,96 @@
+---
+title: "Location configuration"
+description: "Configure how the Customer.io Location module tracks and sends device coordinates."
+---
+
+## LocationConfig
+
+`LocationConfig` has a single property — `mode` — which controls when the SDK sends location data.
+
+```swift
+public struct LocationConfig {
+    public let mode: LocationTrackingMode
+    public init(mode: LocationTrackingMode)
+}
+```
+
+### Tracking modes
+
+```swift
+public enum LocationTrackingMode {
+    case off
+    case manual
+    case onAppStart
+}
+```
+
+<ParamField path="mode" type="LocationTrackingMode" required>
+  Controls when location data is collected and sent.
+
+  - **`.off`** — Disables all location tracking. Calls to `setLastKnownLocation` and `requestLocationUpdate` are silently ignored.
+  - **`.manual`** — Your app is responsible for calling the location APIs. The SDK never requests location on its own.
+  - **`.onAppStart`** — The SDK requests location once each time the app becomes active (foreground). Requires location permission to be granted by the user.
+</ParamField>
+
+## Approach 1: App-managed location
+
+Use `.manual` mode when your app already has a `CLLocationManager` and you want to forward coordinates to Customer.io without the SDK managing anything independently.
+
+```swift
+// Initialization
+let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+    .addModule(LocationModule(config: LocationConfig(mode: .manual)))
+    .build()
+CustomerIO.initialize(withConfig: config)
+
+// In your CLLocationManagerDelegate
+func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    if let location = locations.last {
+        CustomerIO.location.setLastKnownLocation(location)
+    }
+}
+```
+
+## Approach 2: SDK-managed location
+
+Use `.onAppStart` mode to have the SDK automatically request a single location fix whenever the app moves to the foreground. The SDK uses `CLLocationManager` internally and does not show permission dialogs — your app must request authorization first.
+
+```swift
+import CoreLocation
+
+class AppDelegate: UIResponder, UIApplicationDelegate {
+    let locationManager = CLLocationManager()
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Request permission first
+        locationManager.requestWhenInUseAuthorization()
+
+        // Then initialize the SDK with onAppStart mode
+        let config = SDKConfigBuilder(cdpApiKey: "YOUR_CDP_API_KEY")
+            .addModule(LocationModule(config: LocationConfig(mode: .onAppStart)))
+            .build()
+        CustomerIO.initialize(withConfig: config)
+
+        return true
+    }
+}
+```
+
+<Tip>
+You can also call `CustomerIO.location.requestLocationUpdate()` at any time to trigger an on-demand location fetch, regardless of the configured mode (as long as it isn't `.off`).
+</Tip>
+
+## Info.plist requirements
+
+iOS requires a usage description string for any app that accesses location. Add the appropriate key to your `Info.plist`:
+
+```xml
+<!-- Required for WhenInUse authorization -->
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>We use your location to personalize your experience.</string>
+
+<!-- Required if you request AlwaysAndWhenInUse -->
+<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+<string>We use your location to personalize your experience.</string>
+```

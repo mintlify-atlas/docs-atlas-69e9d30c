@@ -1,0 +1,68 @@
+---
+title: "Customer.io iOS SDK"
+description: "Track customers, send push notifications, display in-app messages, and enrich profiles with location data — all from your iOS app."
+---
+
+The Customer.io iOS SDK lets you integrate your app with Customer.io's data pipeline. You can identify users, track events, send push notifications via APNs or FCM, show in-app messages, and attach location data to user profiles.
+
+The SDK is modular — install only the packages your app needs.
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="box" href="/getting-started/installation">
+    Add the SDK to your project with Swift Package Manager or CocoaPods
+  </Card>
+  <Card title="Initialization" icon="play" href="/getting-started/initialization">
+    Configure and initialize the SDK on app launch
+  </Card>
+  <Card title="Identify users" icon="user" href="/core/identify">
+    Associate app activity with real customer profiles
+  </Card>
+  <Card title="Track events" icon="chart-line" href="/core/track-events">
+    Send events to trigger campaigns and measure engagement
+  </Card>
+  <Card title="Push notifications" icon="bell" href="/push/overview">
+    Send push via APNs or Firebase Cloud Messaging
+  </Card>
+  <Card title="In-app messaging" icon="message" href="/in-app/overview">
+    Display messages to users while they're active in your app
+  </Card>
+</CardGroup>
+
+## SDK packages
+
+The SDK is split into focused packages so you can minimize your app's footprint:
+
+| Package | Description |
+|:--------|:------------|
+| `DataPipelines` | Required. Identify users and track events. |
+| `MessagingPushAPN` | Push notifications via Apple Push Notification service. |
+| `MessagingPushFCM` | Push notifications via Firebase Cloud Messaging. |
+| `MessagingInApp` | In-app messages and notification inbox. |
+| `Location` | Enrich user profiles with device location. |
+
+## Quick start
+
+<Steps>
+  <Step title="Install the SDK">
+    Add the `DataPipelines` package (and any optional modules) via Swift Package Manager or CocoaPods. See [Installation](/getting-started/installation).
+  </Step>
+  <Step title="Initialize on app launch">
+    Call `CustomerIO.initialize(withConfig:)` in your `AppDelegate` or `App` struct before any other SDK calls. See [Initialization](/getting-started/initialization).
+  </Step>
+  <Step title="Identify your users">
+    Call `CustomerIO.shared.identify(userId:traits:)` when a user signs in to associate activity with their profile. See [Identify users](/core/identify).
+  </Step>
+  <Step title="Track events and send messages">
+    Use `track()` to send events that trigger campaigns, and add push or in-app modules as needed.
+  </Step>
+</Steps>
+
+## Requirements
+
+- iOS 13.0 or later
+- Swift 5.3 or later
+- Xcode 13 or later
+
+<Note>
+The SDK has been tested on iOS. It may work on tvOS and watchOS, but those platforms are not officially supported. visionOS is supported — see the [visionOS guide](/guides/visionos) for details.
+</Note>

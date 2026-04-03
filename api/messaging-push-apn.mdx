@@ -1,0 +1,338 @@
+---
+title: "MessagingPushAPN"
+description: "Apple Push Notification (APN) integration for the Customer.io iOS SDK. Handles device token registration, push metrics, and rich push notifications."
+---
+
+`MessagingPushAPN` is the APN-specific push module for Customer.io. Import `CioMessagingPushAPN` in your app target and extension target—you do not need a separate import for `CioMessagingPush`.
+
+## initialize
+
+Configures and initializes the `MessagingPushAPN` module. Call this in your `AppDelegate` after `CustomerIO.initialize(withConfig:)`.
+
+```swift
+@discardableResult
+@available(iOSApplicationExtension, unavailable)
+static func initialize(
+    withConfig config: MessagingPushConfigOptions = MessagingPushConfigBuilder().build()
+) -> MessagingPushInstance
+```
+
+<Note>
+  This method is unavailable in app extensions. Use `initializeForExtension(withConfig:)` in your Notification Service Extension target.
+</Note>
+
+<ParamField path="config" type="MessagingPushConfigOptions" default="MessagingPushConfigBuilder().build()">
+  Configuration built with `MessagingPushConfigBuilder`. If omitted, the SDK uses default values for all options.
+</ParamField>
+
+**Returns:** `MessagingPushInstance` — the initialized push module instance.
+
+```swift
+// AppDelegate.swift
+import CioDataPipelines
+import CioMessagingPushAPN
+
+func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+) -> Bool {
+    let sdkConfig = SDKConfigBuilder(cdpApiKey: "your_cdp_api_key").build()
+    CustomerIO.initialize(withConfig: sdkConfig)
+
+    let pushConfig = MessagingPushConfigBuilder()
+        .autoTrackPushEvents(true)
+        .showPushAppInForeground(true)
+        .build()
+    MessagingPushAPN.initialize(withConfig: pushConfig)
+
+    return true
+}
+```
+
+---
+
+## initializeForExtension
+
+Initializes the push module inside a Notification Service Extension. Use this instead of `initialize(withConfig:)` in extension targets.
+
+```swift
+@available(iOS, unavailable)
+@available(visionOS, unavailable)
+@available(iOSApplicationExtension, introduced: 13.0)
+@available(visionOSApplicationExtension, introduced: 1.0)
+@discardableResult
+static func initializeForExtension(
+    withConfig config: MessagingPushConfigOptions
+) -> MessagingPushInstance
+```
+
+<ParamField path="config" type="MessagingPushConfigOptions" required>
+  Configuration built with `MessagingPushConfigBuilder(cdpApiKey:)`. The `cdpApiKey` is required for extension-only metric tracking.
+</ParamField>
+
+**Returns:** `MessagingPushInstance` — the initialized push module instance.
+
+```swift
+// NotificationService.swift
+import CioMessagingPushAPN
+
+class NotificationService: UNNotificationServiceExtension {
+    let messagingPush = MessagingPushAPN()
+
+    override func didReceive(
+        _ request: UNNotificationRequest,
+        withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+    ) {
+        let config = MessagingPushConfigBuilder(cdpApiKey: "your_cdp_api_key")
+            .build()
+        MessagingPushAPN.initializeForExtension(withConfig: config)
+
+        messagingPush.didReceive(request, withContentHandler: contentHandler)
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        messagingPush.serviceExtensionTimeWillExpire()
+    }
+}
+```
+
+---
+
+## registerDeviceToken(apnDeviceToken:)
+
+Registers an APN device token (as raw `Data`) with Customer.io. The SDK converts the `Data` to a hex string internally.
+
+```swift
+func registerDeviceToken(apnDeviceToken: Data)
+```
+
+<ParamField path="apnDeviceToken" type="Data" required>
+  The raw APN device token data received from `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`.
+</ParamField>
+
+```swift
+let apn = MessagingPushAPN()
+apn.registerDeviceToken(apnDeviceToken: deviceToken)
+```
+
+---
+
+## application(_:didRegisterForRemoteNotificationsWithDeviceToken:)
+
+Convenience AppDelegate integration method. Forwards the APN device token to `registerDeviceToken(apnDeviceToken:)`.
+
+```swift
+func application(
+    _ application: Any,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+)
+```
+
+<ParamField path="application" type="Any" required>
+  The application object passed by UIKit.
+</ParamField>
+
+<ParamField path="deviceToken" type="Data" required>
+  The raw APN device token received from the OS.
+</ParamField>
+
+```swift
+// AppDelegate.swift
+let messagingPush = MessagingPushAPN()
+
+func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+) {
+    messagingPush.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+}
+```
+
+---
+
+## application(_:didFailToRegisterForRemoteNotificationsWithError:)
+
+Convenience AppDelegate integration method. Deletes the stored device token when APN registration fails.
+
+```swift
+func application(
+    _ application: Any,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+)
+```
+
+<ParamField path="application" type="Any" required>
+  The application object passed by UIKit.
+</ParamField>
+
+<ParamField path="error" type="Error" required>
+  The error returned by the OS when APN registration failed.
+</ParamField>
+
+```swift
+func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+) {
+    messagingPush.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+}
+```
+
+---
+
+## deleteDeviceToken
+
+Removes the currently registered push device token from Customer.io.
+
+```swift
+func deleteDeviceToken()
+```
+
+```swift
+MessagingPushAPN().deleteDeviceToken()
+```
+
+---
+
+## trackMetric
+
+Manually tracks a push notification delivery metric.
+
+```swift
+func trackMetric(
+    deliveryID: String,
+    event: Metric,
+    deviceToken: String
+)
+```
+
+<ParamField path="deliveryID" type="String" required>
+  The delivery ID from the Customer.io push notification payload.
+</ParamField>
+
+<ParamField path="event" type="Metric" required>
+  The metric event to report. One of `.delivered`, `.opened`, or `.converted`.
+</ParamField>
+
+<ParamField path="deviceToken" type="String" required>
+  The device token associated with the push notification.
+</ParamField>
+
+```swift
+MessagingPushAPN().trackMetric(
+    deliveryID: "delivery_abc123",
+    event: .opened,
+    deviceToken: "device_token_string"
+)
+```
+
+---
+
+## didReceive(_:withContentHandler:)
+
+Used in a Notification Service Extension to enrich push notifications with images or other content before they are displayed. Returns `true` if the notification was sent by Customer.io; returns `false` otherwise, and the `contentHandler` is not called.
+
+```swift
+@discardableResult
+func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+) -> Bool
+```
+
+<ParamField path="request" type="UNNotificationRequest" required>
+  The notification request received by the extension.
+</ParamField>
+
+<ParamField path="contentHandler" type="(UNNotificationContent) -> Void" required>
+  The completion handler provided by the OS. Call it with the (optionally modified) notification content.
+</ParamField>
+
+**Returns:** `Bool` — `true` if the SDK handled this notification; `false` if it is not a Customer.io notification.
+
+---
+
+## serviceExtensionTimeWillExpire
+
+Called by the OS when the extension is about to be terminated. Cancels any in-flight network requests and delivers the best available notification content.
+
+```swift
+func serviceExtensionTimeWillExpire()
+```
+
+```swift
+override func serviceExtensionTimeWillExpire() {
+    messagingPush.serviceExtensionTimeWillExpire()
+}
+```
+
+---
+
+## userNotificationCenter(_:didReceive:)
+
+Handles a user's interaction with a push notification (e.g., tapping it). Returns the parsed Customer.io push payload, or `nil` if the notification was not sent by Customer.io.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse
+) -> CustomerIOParsedPushPayload?
+```
+
+<ParamField path="center" type="UNUserNotificationCenter" required>
+  The notification center object.
+</ParamField>
+
+<ParamField path="response" type="UNNotificationResponse" required>
+  The response describing the user's interaction.
+</ParamField>
+
+**Returns:** `CustomerIOParsedPushPayload?` — the parsed Customer.io payload if applicable, or `nil`.
+
+---
+
+## userNotificationCenter(_:didReceive:withCompletionHandler:)
+
+Handles a user's interaction with a push notification and calls a completion handler when finished. Returns `true` if the SDK handled this notification.
+
+```swift
+@available(iOSApplicationExtension, unavailable)
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+) -> Bool
+```
+
+<ParamField path="center" type="UNUserNotificationCenter" required>
+  The notification center object.
+</ParamField>
+
+<ParamField path="response" type="UNNotificationResponse" required>
+  The response describing the user's interaction.
+</ParamField>
+
+<ParamField path="completionHandler" type="() -> Void" required>
+  The completion handler to call after processing the notification response.
+</ParamField>
+
+**Returns:** `Bool` — `true` if the SDK handled this notification; `false` otherwise.
+
+```swift
+// AppDelegate.swift
+func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+) {
+    let handled = messagingPush.userNotificationCenter(
+        center,
+        didReceive: response,
+        withCompletionHandler: completionHandler
+    )
+    if !handled {
+        completionHandler()
+    }
+}
+```

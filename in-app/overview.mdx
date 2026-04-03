@@ -1,0 +1,68 @@
+---
+title: "In-app messaging"
+description: "Display messages inside your app while the user is active, powered by real-time Server-Sent Events."
+---
+
+In-app messages appear while users are actively using your app. Unlike push notifications, they don't require the user to grant notification permissions and are only shown when the app is in the foreground.
+
+The SDK receives messages in real time using Server-Sent Events (SSE). When Customer.io sends an in-app message, the SDK evaluates it immediately — no polling required.
+
+## Setup
+
+<Steps>
+  <Step title="Add the MessagingInApp package">
+    Make sure `MessagingInApp` is included as a dependency in your Swift package or Xcode project. It is distributed as part of the `customerio-ios` SDK.
+
+    <Note>
+      `MessagingInApp` is not available in iOS App Extensions. The `initialize` method is marked `@available(iOSApplicationExtension, unavailable)`.
+    </Note>
+  </Step>
+
+  <Step title="Initialize MessagingInApp after CustomerIO">
+    Call `MessagingInApp.initialize(withConfig:)` after you have initialized the core `CustomerIO` SDK. Build the configuration using `MessagingInAppConfigBuilder`, passing your workspace **Site ID** and **Region**.
+
+    ```swift
+    import CioMessagingInApp
+
+    // Initialize CustomerIO first
+    CustomerIO.initialize(withConfig: /* your CustomerIO config */)
+
+    // Then initialize MessagingInApp
+    let inAppConfig = MessagingInAppConfigBuilder(
+        siteId: "YOUR_SITE_ID",
+        region: .US
+    ).build()
+
+    MessagingInApp.initialize(withConfig: inAppConfig)
+    ```
+
+    Place this code in your `AppDelegate.application(_:didFinishLaunchingWithOptions:)` or your SwiftUI `App` initializer.
+
+    <Warning>
+      Do not access `MessagingInApp.shared` before calling `MessagingInApp.initialize(withConfig:)`. The shared instance is a no-op until initialized.
+    </Warning>
+  </Step>
+</Steps>
+
+## Configuration parameters
+
+`MessagingInAppConfigBuilder` accepts the following parameters:
+
+| Parameter | Type     | Description                                                                 |
+| --------- | -------- | --------------------------------------------------------------------------- |
+| `siteId`  | `String` | Your Customer.io workspace Site ID.                                         |
+| `region`  | `Region` | The data center region for your workspace. Use `.US` or `.EU`.              |
+
+## Dismissing a message programmatically
+
+To dismiss the currently displayed in-app message from your own UI:
+
+```swift
+MessagingInApp.shared.dismissMessage()
+```
+
+This is useful when you need to close a message in response to a navigation event or user action outside of the message itself.
+
+## How real-time delivery works
+
+The SDK maintains an SSE connection with Customer.io's messaging service. When a message is triggered for the current user, it is pushed to the device immediately — there is no polling interval. The connection is established automatically when `MessagingInApp.initialize` is called and a user is identified via the core `CustomerIO` SDK.
